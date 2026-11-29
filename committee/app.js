@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,scoreInfo,statuses,workbookChanges} from './model.js?v=ccdca8ff78fa';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=ccdca8ff78fa';
-import {openStore} from './storage.js?v=ccdca8ff78fa';
-import {attachmentFields,readAttachments,reportPng} from './media.js?v=ccdca8ff78fa';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,scoreInfo,statuses,workbookChanges} from './model.js?v=965347c00520';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=965347c00520';
+import {openStore} from './storage.js?v=965347c00520';
+import {attachmentFields,readAttachments,reportPng} from './media.js?v=965347c00520';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -12,8 +12,23 @@ let toastTimer;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptInstall=event;});
 const admin=()=>store.role==='admin';
 const nameOf=id=>state.members.find(row=>row.id===id)?.name||'';
-const route=()=>location.hash==='#mpe'?'renewals':location.hash.slice(1)||'home';
-const go=id=>{query='';mpeMember='';if(id==='renewals') renewalFilter='all';if(route()===id)render();else location.hash=id;};
+const route=()=>location.hash==='#mpe'||location.hash.startsWith('#renewals/')?'renewals':location.hash.slice(1)||'home';
+function go(id){
+  if(route()!==id||mpeMember){location.hash=id;return;}
+  query='';
+  if(id==='renewals') renewalFilter='all';
+  render();
+}
+function syncNavigation(){
+  if(!state) return;
+  const list=route()==='renewals'?window.history.state?.renewalList:null;
+  const memberId=/^#renewals\/([a-zA-Z0-9_-]+)$/.exec(location.hash)?.[1];
+  mpeMember=live(state.members).some(member=>member.id===memberId)?memberId:'';
+  renewalFilter=list?.filter||'all';
+  query=list?.query||'';
+  render();
+  window.scrollTo(0,mpeMember?0:list?.scroll||0);
+}
 const icon=(symbol)=>`<span class="symbol" aria-hidden="true">${symbol}</span>`;
 const btn=(label,action,cls='secondary')=>`<button type="button" class="${cls}" data-action="${e(action)}">${label}</button>`;
 const empty=label=>`<div class="empty">${label}</div>`;
@@ -698,13 +713,17 @@ async function action(value){
   if(type==='edit-schedule') return edit('other',a,{kind:'chapter-schedule',date:localDate()});
   if(type==='renewal-filter'){renewalFilter=a;return render();}
   if(type==='renewal'){
-    if(!live(state.members).some(member=>member.id===a)) return;
-    mpeMember=a;
-    render();
-    window.scrollTo(0,0);
+    if(route()!=='renewals'||mpeMember||!live(state.members).some(member=>member.id===a)) return;
+    const renewalList={filter:renewalFilter,query,scroll:window.scrollY};
+    window.history.replaceState({...window.history.state,renewalList},'');
+    window.history.pushState({renewalList,fromRenewalList:true},'','#renewals/'+a);
+    return syncNavigation();
+  }
+  if(type==='mpeback'){
+    if(window.history.state?.fromRenewalList) window.history.back();
+    else location.replace('#renewals');
     return;
   }
-  if(type==='mpeback'){mpeMember='';return render();}
   if(type==='history'){historyMode=a;return go('history');}
   if(type==='stats') return stats(a,Number(b)||1);
   if(type==='guest'){
@@ -893,14 +912,14 @@ document.addEventListener('submit',async event=>{
   }
   catch(failure){error.textContent=failure.message;buttons.forEach(button=>button.disabled=false);}
 });
-window.addEventListener('hashchange',()=>{query='';mpeMember='';render();window.scrollTo(0,0);});
+window.addEventListener('hashchange',syncNavigation);
 async function boot(){
   store=await openStore();
   if(!store.state){
     app.innerHTML=header()+`<main>${heading('BNI 미다스 멤버십위원회','승인된 위원 전용 업무 공간')}${store.denied?'<p class="notice">이 계정에 접근 권한이 없습니다.</p>'+btn('로그아웃','logout'):btn('Google 계정으로 로그인','login','primary')}</main>`;
     return;
   }
-  state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastRenewalMonth=localDate().slice(0,7);render();
+  state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastRenewalMonth=localDate().slice(0,7);syncNavigation();
   setInterval(updateMeetingDate,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateMeetingDate();});
   if(store.demo&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
