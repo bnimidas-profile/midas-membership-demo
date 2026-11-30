@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=1c0c7234d4c4';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=1c0c7234d4c4';
-import {openStore} from './storage.js?v=1c0c7234d4c4';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=1c0c7234d4c4';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=131f49b2ee45';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=131f49b2ee45';
+import {openStore} from './storage.js?v=131f49b2ee45';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=131f49b2ee45';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -103,18 +103,28 @@ function rowCard(title,sub,action,end='',badges=''){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${e(title)}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const urgent=()=>[...live(state.board),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
+const upcomingRenewalBands=[['one','1개월 전'],['two','2개월 전'],['three','3개월 전']];
 function metricCard([id,label,value,unit,symbol,detail]){
-  return `<button class="metric${id==='members'?' metric-members':''}" data-action="go:${id}" aria-label="${label} ${value}${unit}"><div class="metric-top">${icon(symbol)}<span class="chevron">↗</span></div><span class="metric-label">${label}</span><strong>${value}<small>${unit}</small></strong><span class="metric-detail">${detail}</span></button>`;
+  const breakdown=Array.isArray(value);
+  const style=id==='members'?' metric-members':breakdown?' metric-renewals':'';
+  const accessibleLabel=breakdown?'':` aria-label="${label} ${value}${unit}"`;
+  const content=breakdown
+    ?`<span class="renewal-breakdown">${value.map(([period,count])=>
+      `<span class="renewal-breakdown-row"><span>${period}</span><strong>${count}명</strong></span>`).join('')}</span>`
+    :`<strong>${value}<small>${unit}</small></strong><span class="metric-detail">${detail}</span>`;
+  return `<button class="metric${style}" data-action="go:${id}"${accessibleLabel}><div class="metric-top">${icon(symbol)}<span class="chevron" aria-hidden="true">↗</span></div><span class="metric-label">${label}</span>${content}</button>`;
 }
 function dashboard(){
   const planned=upcomingMeetingDetails(state);
   const date=planned.date;
   const members=live(state.members).filter(row=>row.status==='활동');
   const board=live(state.board);
+  const renewals=renewalGroups(state);
+  const renewalCounts=upcomingRenewalBands.map(([key,label])=>[label,renewals[key].length]);
   const metrics=[
     ['members','BNI 전체 멤버',members.length,'명','♙','활동 멤버 기준'],
     ['admissions','신규 입회 심사',live(state.admissions).filter(row=>['검토 중','보류'].includes(row.status)).length,'건','＋','검토 또는 보류'],
-    ['renewals','갱신 대상 멤버',renewalTargets(state).length,'명','↻','갱신 3개월 이내 및 만료 멤버'],
+    ['renewals','갱신 대상 멤버',renewalCounts,'','↻'],
   ];
   return `<div class="welcome"><div><h1>멤버십 대시보드</h1><p>미다스챕터 멤버십위원회 전용 업무관리 서비스</p></div>${statusPill(store.demo?'가상 데이터':admin()?'관리자':'위원')}</div>${store.demo?'<p class="demo-note">시연 모드 · 실제 회원 정보는 입력하지 마세요.</p>':''}
   <div class="hero"><div class="hero-art" aria-hidden="true"></div><div class="hero-info"><span class="hero-label">◷　다음 주간회의</span><h2>${prettyDate(date)} · ${e(planned.time||weeklyMeetingTime)}</h2><p>한국시간 · 주간회의${planned.location?' · '+e(planned.location):''}</p></div><div class="hero-actions">${canOpen('attendance')?btn('출결 기록　→','go:attendance','hero-button'):''}${btn('주간보고 만들기　↗','report','hero-outline')}</div></div>
@@ -162,7 +172,7 @@ function boardShortcuts(){
 }
 function renewalGroupList(){
   const groups=renewalGroups(state);
-  return [['one','갱신 1개월 전'],['two','갱신 2개월 전'],['three','갱신 3개월 전'],['current','이번 달 갱신'],['expired','갱신일 경과']]
+  return [...upcomingRenewalBands.map(([key,label])=>[key,'갱신 '+label]),['current','이번 달 갱신'],['expired','갱신일 경과']]
     .map(([key,title])=>{
       const rows=groups[key].filter(row=>[row.name,row.renewalMonth,renewalSchedule(row).expiry].join(' ').toLowerCase().includes(query.toLowerCase()));
       if(['current','expired'].includes(key)&&!rows.length) return '';
