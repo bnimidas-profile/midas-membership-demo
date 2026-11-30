@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=f3dc04539331';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=f0c438b5bbf0';
 const key='midas-fictional-v1';
 function localBallot(key,agenda,choice){
   if(!agenda) throw Error('투표 안건을 찾을 수 없습니다.');
@@ -35,7 +35,7 @@ export async function openStore() {
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=f3dc04539331');
+  const {createClient}=await import('./supabase-client.js?v=f0c438b5bbf0');
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});

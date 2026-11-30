@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=f3dc04539331';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=f3dc04539331';
-import {openStore} from './storage.js?v=f3dc04539331';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=f3dc04539331';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=f0c438b5bbf0';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=f0c438b5bbf0';
+import {openStore} from './storage.js?v=f0c438b5bbf0';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=f0c438b5bbf0';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -482,13 +482,18 @@ function interviewerFields(row){
   </label>`).join('');
   return `<fieldset class="meeting-attendees"><legend>인터뷰 참여 위원</legend>${choices||empty('등록된 위원이 없습니다.')}</fieldset>`;
 }
+function trainingResult(score){
+  return [[0,'미충족','red'],[1,'충족','green']].map(([value,label,color])=>
+    `<span class="${value===score?'training-selected '+color:''}" ${value===score?'aria-current="true"':''}>${label}</span>`).join('');
+}
+const mpeSummary=(info,minimum,count)=>minimum?'충족 '+info.total+' / '+count+' 항목':info.total+' / '+info.max+'점';
 function mpeCriterionControls(item,index,row,scores){
   if(isMpeTraining(item)){
     const completion=mpeTrainingCompletion(row.trainingCompletions?.[index],row.scores[index]);
     const choices=[['mentor','멘토입문교육'],['msp','MSP']].map(([key,label])=>
       `<label><input type="checkbox" name="training-${index}-${key}" data-training-index="${index}" ${completion[key]?'checked':''}> ${label}</label>`).join('');
-    return `<div class="training-choices">${choices}<span data-training-result="${index}" aria-live="polite">
-      ${statusPill(scores[index]===1?'충족':'미충족')}</span></div>`;
+    return `<div class="score-options" data-training-result="${index}" aria-live="polite">${trainingResult(scores[index])}</div>
+      <div class="training-choices">${choices}</div>`;
   }
   const radios=item.scores.map(score=>`<label><input type="radio" name="score-${index}" value="${e(score)}" ${scores[index]===score?'checked':''}>
     <span class="${row.mpeMinimum?(score===1?'green':'red'):''}">${row.mpeMinimum?(score===1?'충족':'미충족'):e(score)}</span></label>`).join('');
@@ -505,9 +510,9 @@ function mpeForm(member){
   const renewal=currentRenewal(state,member);
   const linkedAttachments=renewal?renewal.attachments||[]:undefined;
   return `${!row.confirmed?'<div class="notice">임시 평가표입니다. 실제 8개 항목과 배점을 확인한 뒤 설정에서 교체하세요.</div>':''}
-    <form id="mpe-form" data-member="${e(member.id)}"><div class="panel eval-progress"><div><strong id="score">${minimum?'충족 '+info.total+' / '+row.criteria.length+' 항목':info.total+' / '+info.max+'점'}</strong><span id="progress-label">${info.answered} / ${row.criteria.length} 항목</span></div><progress id="progress" value="${info.answered}" max="${row.criteria.length||1}"></progress>${minimum?`<p>스프레드시트 기준 · ${minimum}개 이상 충족</p>`:''}</div>
+    <form id="mpe-form" data-member="${e(member.id)}"><div class="panel eval-progress"><div><strong id="score">${mpeSummary(info,minimum,row.criteria.length)}</strong><span id="progress-label">${info.answered} / ${row.criteria.length} 항목</span></div><progress id="progress" value="${info.answered}" max="${row.criteria.length||1}"></progress>${minimum?`<p>스프레드시트 기준 · ${minimum}개 이상 충족</p>`:''}</div>
     ${row.criteria.map((item,i)=>`<fieldset class="panel criterion" aria-labelledby="criterion-${i}"><h3 class="criterion-title" id="criterion-${i}">${e(item.name)}</h3><div class="criterion-controls">${mpeCriterionControls(item,i,row,scores)}</div></fieldset>`).join('')}
-    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo,linkedAttachments)}</div><div class="toolbar">${btn('출결 이력','stats:'+member.id)}${btn('평가 이력','mpehistory:'+member.id)}<button name="mode" value="draft" class="secondary">임시 저장</button><button name="mode" value="complete" class="primary">완료 처리</button>${row.status==='완료'?statusPill('완료'):''}</div><p class="form-error" role="alert"></p></form>`;
+    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><div class="assessment-heading"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><strong id="mpe-assessment-total" aria-live="polite">${mpeSummary(info,minimum,row.criteria.length)}</strong></div><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo,linkedAttachments)}</div><div class="toolbar">${btn('출결 이력','stats:'+member.id)}${btn('평가 이력','mpehistory:'+member.id)}<button name="mode" value="draft" class="secondary">임시 저장</button><button name="mode" value="complete" class="primary">완료 처리</button>${row.status==='완료'?statusPill('완료'):''}</div><p class="form-error" role="alert"></p></form>`;
 }
 function readScores(form,criteria){
   const data=new FormData(form);
@@ -535,10 +540,12 @@ function updateMpeProgress(form,index,clearChoice=false){
   }
   const completion=readTrainingCompletions(new FormData(form),criteria);
   const scores=mpeScores(criteria,readScores(form,criteria),{},completion);
-  const trainingResult=form.querySelector(`[data-training-result="${index}"]`);
-  if(trainingResult) trainingResult.innerHTML=statusPill(scores[index]===1?'충족':'미충족');
+  const trainingDisplay=form.querySelector(`[data-training-result="${index}"]`);
+  if(trainingDisplay) trainingDisplay.innerHTML=trainingResult(scores[index]);
   const info=scoreInfo(criteria,scores);
-  form.querySelector('#score').textContent=evaluation.mpeMinimum?'충족 '+info.total+' / '+criteria.length+' 항목':info.total+' / '+info.max+'점';
+  const summary=mpeSummary(info,evaluation.mpeMinimum,criteria.length);
+  form.querySelector('#score').textContent=summary;
+  form.querySelector('#mpe-assessment-total').textContent=summary;
   form.querySelector('#progress-label').textContent=info.answered+' / '+criteria.length+' 항목';
   form.querySelector('#progress').value=info.answered;
 }
@@ -818,6 +825,12 @@ async function action(value){
     window.history.pushState({renewalList,fromRenewalList:true},'','#renewals/'+a);
     return syncNavigation();
   }
+  if(type==='edit-evaluation-date'){
+    const input=document.querySelector('#mpe-date');
+    input?.focus();
+    input?.select();
+    return;
+  }
   if(type==='mpeback'){
     if(window.history.state?.fromRenewalList) window.history.back();
     else location.replace('#renewals');
@@ -917,7 +930,16 @@ async function action(value){
     return notify('백업 파일을 다운로드했습니다.');
   }
 }
+document.addEventListener('focusin',event=>{
+  if(!event.target.matches('[data-compact-date]')) return;
+  event.target.dataset.selectDate='true';
+  event.target.select();
+});
 document.addEventListener('click',event=>{
+  if(event.target.matches('[data-compact-date][data-select-date]')){
+    delete event.target.dataset.selectDate;
+    event.target.select();
+  }
   const preview=event.target.closest('[data-attachment-preview]');
   if(preview) return openAttachmentViewer(preview);
   const button=event.target.closest('[data-action]');
@@ -930,7 +952,10 @@ document.addEventListener('click',event=>{
   if(button) action(button.dataset.action).catch(error=>{if(error.name!=='AbortError')notify(error.message);});
 });
 document.addEventListener('input',event=>{
-  if(event.target.matches('[data-compact-date]')) return formatCompactDate(event.target);
+  if(event.target.matches('[data-compact-date]')){
+    delete event.target.dataset.selectDate;
+    return formatCompactDate(event.target);
+  }
   if(event.target.form?.id==='mpe-form'&&event.target.name.startsWith('achieved-')){
     if(event.target.matches('[data-contribution-amount]')) formatContributionInput(event.target);
     updateMpeProgress(event.target.form,Number(event.target.name.slice('achieved-'.length)),event.target.value==='');

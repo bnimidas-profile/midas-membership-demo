@@ -1,4 +1,4 @@
-import {visitorTypes,statuses,live} from './model.js?v=f3dc04539331';
+import {visitorTypes,statuses,live} from './model.js?v=f0c438b5bbf0';
 const f=(key,label,type='text',options)=>({key,label,type,options});
 const name=(label='제목')=>f('name',label);
 const date=(label='날짜')=>f('date',label,'date');
@@ -30,8 +30,10 @@ export function formFields(items,row,state){
     const value=row[key]??'';
     const required=['name','date','applied','start','end'].includes(key)?'required':'';
     let input;
-    if(type==='compact-date') input=`<input type="text" name="${key}" inputmode="numeric" maxlength="10" placeholder="예: 20261122" value="${escape(value)}" data-compact-date ${required}>`;
-    else if(type==='textarea') input=`<textarea name="${key}" rows="3">${escape(value)}</textarea>`;
+    if(type==='compact-date') return `<div class="field"><label for="mpe-date">${label}</label><div class="compact-date-editor">
+      <input id="mpe-date" type="text" name="${key}" inputmode="numeric" maxlength="10" placeholder="예: 20261122" value="${escape(value)}" data-compact-date ${required}>
+      <button type="button" class="secondary" data-action="edit-evaluation-date">날짜 바꾸기</button></div></div>`;
+    if(type==='textarea') input=`<textarea name="${key}" rows="3">${escape(value)}</textarea>`;
     else if(type==='member'||type==='select'){
       const options=type==='member'?[['','선택'],...live(state.members).map(m=>[m.id,m.name])]:field.options.map(label=>[label,label]);
       input=`<select name="${key}">${options.map(([id,label])=>`<option value="${escape(id)}" ${id===value?'selected':''}>${escape(label||'미등록')}</option>`).join('')}</select>`;

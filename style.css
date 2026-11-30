@@ -82,7 +82,13 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-download{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 
 
-.training-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.training-choices label{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:.84rem;cursor:pointer}
-.training-choices input{width:18px;min-height:0;height:18px;accent-color:var(--red)}
-.training-choices .pill.red{background:#fce9ee;color:#a41533}
+.training-choices{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto}
+.training-choices label{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.84rem;cursor:pointer}
+.training-choices input{width:18px;min-height:0;height:18px;margin:0;accent-color:var(--red)}
+.score-options .training-selected.green{background:#12633f;border-color:#12633f;color:#fff}
+.score-options .training-selected.red{background:#ad1734;border-color:#ad1734;color:#fff}
+.assessment-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:9px}
+.assessment-heading .criterion-title{margin:0}
+#mpe-assessment-total{color:var(--red);font-size:.83rem;text-align:right;white-space:nowrap}
+.compact-date-editor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.compact-date-editor .secondary{white-space:nowrap}
