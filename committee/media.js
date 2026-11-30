@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=abe25556efed';
+import {escape as e} from './forms.js?v=49b5eb069d6c';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -44,6 +44,11 @@ function attachmentThumbnail({name,data}){
   return `<button type="button" class="attachment-thumbnail" data-attachment-preview aria-label="${e(name)} 크게 보기">
     <img src="${e(data)}" alt="${e(name)}" loading="lazy"><span>${e(name)}</span>
   </button>`;
+}
+export function archivedAttachmentGallery(files){
+  const allowed=(files||[]).filter(item=>validImage(item.data)||validSpreadsheet(item));
+  return allowed.length?`<div class="attachment-gallery">${allowed.map(item=>
+    `<div class="attachment-card">${attachmentThumbnail(item)}</div>`).join('')}</div>`:'<p>첨부파일 없음</p>';
 }
 export function attachmentFields(table,row,demo,linkedAttachments){
   if(!attachable.has(table)) return '';

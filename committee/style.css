@@ -114,3 +114,12 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .busy-spinner{display:block;width:26px;height:26px;margin:0 auto;border:3px solid #f4dbe0;border-top-color:var(--red);border-radius:50%;animation:busy-spin .8s linear infinite}
 @keyframes busy-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.busy-spinner{animation:none}}
+
+.approval-notice{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.audit-viewer h3{margin:.15rem 0 .45rem}
+.audit-changes{display:grid;gap:.6rem;margin-top:1rem}
+.audit-change{border:1px solid var(--line,#e5e5eb);border-radius:.65rem;padding:.7rem}
+.audit-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.audit-value{margin-top:.25rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.audit-files{margin-top:1rem}
+.archived-files-content h3{margin-top:.85rem}

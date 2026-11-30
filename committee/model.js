@@ -296,6 +296,16 @@ function auditRecord(row){
   if(!Array.isArray(row?.attachments)) return row;
   return {...row,attachments:row.attachments.map(({data,...metadata})=>metadata)};
 }
+export function changedAuditFields(before,after){
+  const same=(left,right)=>{
+    if(left===right) return true;
+    if(!left||!right||typeof left!=='object'||typeof right!=='object'||Array.isArray(left)!==Array.isArray(right)) return false;
+    const keys=Object.keys(left);
+    return keys.length===Object.keys(right).length&&keys.every(key=>Object.hasOwn(right,key)&&same(left[key],right[key]));
+  };
+  return [...new Set([...Object.keys(before||{}),...Object.keys(after||{})])]
+    .filter(key=>!['id','actor','createdBy','updatedBy','updatedAt'].includes(key)&&!same(before?.[key],after?.[key])).sort();
+}
 const wonMultipliers={'천만':10_000_000,'백만':1_000_000,'만':10_000,'천':1_000};
 export function mpeCriterionTarget(item){
   if(item.scores.length!==2||!item.scores.includes(0)||!item.scores.includes(1)) return undefined;
@@ -346,7 +356,24 @@ export function applyChanges(state, changes, actor, now=new Date().toISOString()
     const before=next[table].find(item=>item.id===row.id)||null;
     const after={...row,createdBy:before?.createdBy||actor,updatedBy:actor,updatedAt:now};
     next[table]=[...next[table].filter(item=>item.id!==row.id),after];
-    next.audit.push({id:crypto.randomUUID(),table,actor,date:now,before:auditRecord(before),after:auditRecord(after)});
+    const changedFields=changedAuditFields(before,after);
+    const entry={id:crypto.randomUUID(),table,actor,date:now,recordId:row.id,
+      before:auditRecord(before),after:auditRecord(after),changedFields};
+    if(changedFields.includes('attachments')){
+      entry.filesBefore=before?.attachments||[];
+      entry.filesAfter=after.attachments||[];
+    }
+    const evaluationEdit=changedFields.some(key=>['date','interviewDate','interviewNotes','interviewerIds','interviewScore',
+      'interviewAssessment','scores','achieved','trainingCompletions','assessment','opinion','notes','decision','attachments'].includes(key));
+    if(evaluationEdit&&['admissions','renewals','mpe'].includes(table)){
+      const member=table==='mpe'&&state.members.find(member=>member.id===row.member);
+      const approval=member&&currentMpe({...state,mpe:[row]},member) ? currentRenewal(state,member) : before;
+      if(isRenewalApproved(approval?.status)&&(table==='mpe'||isRenewalApproved(after.status))&&!after.deleted){
+        entry.approvalRecordId=approval.id;
+        entry.approvalTable=table==='admissions'?'admissions':'renewals';
+      }
+    }
+    next.audit.push(entry);
   }
   return next;
 }

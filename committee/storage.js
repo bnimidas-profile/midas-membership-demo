@@ -1,5 +1,6 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=abe25556efed';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=49b5eb069d6c';
 const key='midas-fictional-v1';
+const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 function localBallot(key,agenda,choice){
   if(!agenda) throw Error('투표 안건을 찾을 수 없습니다.');
   const ballots=JSON.parse(localStorage.getItem(key)||'[]');
@@ -24,18 +25,24 @@ export async function openStore() {
       const id=/^demo-(\d+)$/.exec(member.id);
       return id?{chapterRole:demoChapterRole(Number(id[1])),listeningNumber:Number(id[1])+1,...member}:member;
     });
-    return {demo:true,role:'admin',state,save(changes){
+    return {demo:true,role:'admin',state,refresh(){
+      state=JSON.parse(localStorage.getItem(key)||'null')||state;
+      return state;
+    },save(changes){
       const current=JSON.parse(localStorage.getItem(key)||'null');
-      if(current && current.audit.length!==state.audit.length) throw Error('다른 탭에서 변경했습니다. 새로고침 후 다시 시도하세요.');
+      if(current && current.audit.length!==state.audit.length) throw conflict();
       state=applyChanges(state,changes,'가상 위원');
       localStorage.setItem(key,JSON.stringify(state));
       return state;
     },ballot(id,choice){
       return localBallot(key+'-ballots',visibleVotes(state).find(row=>row.id===id),choice);
+    },auditFiles(id){
+      const entry=state.audit.find(row=>row.id===id);
+      return entry?.filesBefore&&{before:entry.filesBefore,after:entry.filesAfter};
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=abe25556efed');
+  const {createClient}=await import('./supabase-client.js?v=49b5eb069d6c');
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});
@@ -48,7 +55,12 @@ export async function openStore() {
   if(error) return {denied:true,logout};
   let revision=data.revision;
   const rpc=async(name,args)=>{const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;};
-  return {userId:session.user.id,role:data.role,state:data.state,logout,async ballot(id,choice=null){
+  return {userId:session.user.id,role:data.role,state:data.state,logout,async refresh(){
+    const latest=await rpc('membership_read');
+    revision=latest.revision;
+    this.role=latest.role;
+    return latest.state;
+  },async ballot(id,choice=null){
     const {data,error}=await client.rpc('membership_ballot',{vote_id:id,ballot_choice:choice});
     if(error&&id===sampleVote.id&&(error.code==='PGRST202'||
       error.code==='P0001'&&error.message==='투표 안건을 찾을 수 없습니다.')){
@@ -56,9 +68,12 @@ export async function openStore() {
     }
     if(error) throw Error(error.code==='PGRST202'?'공동 투표를 사용하려면 Supabase에 투표 설정을 적용해야 합니다.':error.message);
     return data;
-  },roles:()=>rpc('membership_roles'),setRoles:changes=>rpc('membership_set_roles',{changes}),async save(changes){
+  },roles:()=>rpc('membership_roles'),setRoles:changes=>rpc('membership_set_roles',{changes}),
+  pendingMembers:()=>rpc('membership_pending_members'),
+  preapprove:(email,allow)=>rpc('membership_preapprove',{member_email:email,allow_access:allow}),
+  auditFiles:id=>rpc('membership_audit_files',{event_id:id}),async save(changes){
     const {data,error}=await client.rpc('membership_write',{expected_revision:revision,changes});
-    if(error) throw Error(error.code==='40001'?'다른 위원이 먼저 수정했습니다. 새로고침 후 다시 시도하세요.':error.message);
+    if(error) throw error.code==='40001'?conflict():Error(error.message);
     revision=data.revision;
     return data.state;
   }};
