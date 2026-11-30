@@ -105,3 +105,5 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-spreadsheet{color:var(--ink);text-decoration:none}
 .attachment-spreadsheet strong{display:grid;place-items:center;height:60px;border-radius:5px;background:#eaf8ef;color:#196446;font-size:.9rem}
 .attachment-spreadsheet span:last-child{color:var(--red);font-weight:700}
+
+.attachment-card.is-removing .attachment-thumbnail{opacity:.5}

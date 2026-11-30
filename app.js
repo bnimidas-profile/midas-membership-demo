@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=d6dc06bdbdd0';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=d6dc06bdbdd0';
-import {openStore} from './storage.js?v=d6dc06bdbdd0';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=d6dc06bdbdd0';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=679de68187aa';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=679de68187aa';
+import {openStore} from './storage.js?v=679de68187aa';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=679de68187aa';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -1008,6 +1008,15 @@ document.addEventListener('click',event=>{
   if(event.target.matches('[data-compact-date][data-select-date]')){
     delete event.target.dataset.selectDate;
     event.target.select();
+  }
+  const removal=event.target.closest('[data-toggle-attachment-removal]');
+  if(removal){
+    const card=removal.closest('.attachment-card');
+    const pending=card.classList.toggle('is-removing');
+    card.querySelector('input[type="hidden"]').disabled=!pending;
+    removal.textContent=pending?'삭제 취소':'삭제';
+    removal.setAttribute('aria-label',removal.dataset.toggleAttachmentRemoval+' '+removal.textContent);
+    return;
   }
   const preview=event.target.closest('[data-attachment-preview]');
   if(preview) return openAttachmentViewer(preview);

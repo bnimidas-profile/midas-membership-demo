@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=d6dc06bdbdd0';
+import {escape as e} from './forms.js?v=679de68187aa';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -55,7 +55,8 @@ export function attachmentFields(table,row,demo,linkedAttachments){
   const remove=(item,name='remove-image')=>`<label class="field check"><input type="checkbox" name="${name}" value="${e(item.id)}"> 저장할 때 제거</label>`;
   const card=(item,linked)=>`<div class="attachment-card">${attachmentThumbnail(item)}
     ${immediate?`<button type="button" class="text-button attachment-remove" data-action="remove-mpe-image:${linked?'renewals':'mpe'}:${e(item.id)}" aria-label="${e(item.name)} 삭제">삭제</button>`
-      :remove(item,linked?'remove-linked-image':'remove-image')}</div>`;
+      :`<input type="hidden" name="${linked?'remove-linked-image':'remove-image'}" value="${e(item.id)}" disabled>
+        <button type="button" class="text-button attachment-remove" data-toggle-attachment-removal="${e(item.name)}" aria-label="${e(item.name)} 삭제">삭제</button>`}</div>`;
   const linked=(linkedAttachments||[]).filter(allowed);
   const saved=gallery
     ?`<div class="attachment-gallery">${items.map(item=>card(item,false)).join('')}${linked.map(item=>card(item,true)).join('')}</div>`
