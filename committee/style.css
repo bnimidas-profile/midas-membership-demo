@@ -100,3 +100,8 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:8px 0}
 .attachment-message{font-size:.83rem}
 .attachment-remove{width:100%;text-align:left;font-size:.8rem}
+
+
+.attachment-spreadsheet{color:var(--ink);text-decoration:none}
+.attachment-spreadsheet strong{display:grid;place-items:center;height:60px;border-radius:5px;background:#eaf8ef;color:#196446;font-size:.9rem}
+.attachment-spreadsheet span:last-child{color:var(--red);font-weight:700}

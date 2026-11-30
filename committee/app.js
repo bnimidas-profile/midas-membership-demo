@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=9f8b7c2f7397';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=9f8b7c2f7397';
-import {openStore} from './storage.js?v=9f8b7c2f7397';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=9f8b7c2f7397';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=f1e504ddbb5f';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=f1e504ddbb5f';
+import {openStore} from './storage.js?v=f1e504ddbb5f';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=f1e504ddbb5f';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -548,14 +548,14 @@ async function saveMpeImages(form,removeTable,removeId){
   const renewal=currentRenewal(state,member);
   const removing=removeTable==='mpe'?mpe:removeTable==='renewals'?renewal:null;
   if(removeId){
-    if(!removing?.attachments?.some(image=>image.id===removeId)||!window.confirm('이 이미지를 삭제할까요?')) return;
+    if(!removing?.attachments?.some(image=>image.id===removeId)||!window.confirm('이 파일을 삭제할까요?')) return;
   } else if(!form.elements.images?.files.length&&!form.elements['sample-image']?.checked){
-    message.textContent='저장할 이미지를 선택하세요.';
+    message.textContent='저장할 파일을 선택하세요.';
     return;
   }
   const finish=setMpeSaving(form);
   if(!finish) return;
-  message.textContent=removeId?'이미지 삭제 중…':'이미지 저장 중…';
+  message.textContent=removeId?'파일 삭제 중…':'파일 저장 중…';
   try {
     const changes=[];
     if(removeId){
@@ -571,7 +571,7 @@ async function saveMpeImages(form,removeTable,removeId){
     await save(changes,{refresh:false});
     if(gallery.isConnected){
       gallery.outerHTML=mpeAttachmentFields(member);
-      form.querySelector('.attachment-message').textContent=removeId?'이미지를 삭제했습니다.':'이미지를 저장했습니다.';
+      form.querySelector('.attachment-message').textContent=removeId?'파일을 삭제했습니다.':'파일을 저장했습니다.';
     }
   } catch(error){
     message.textContent=error.message;

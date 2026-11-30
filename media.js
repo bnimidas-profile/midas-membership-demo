@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=9f8b7c2f7397';
+import {escape as e} from './forms.js?v=f1e504ddbb5f';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -6,34 +6,65 @@ const attachable=new Set(['attendance','leaves','admissions','renewals','mpe']);
 const validImage=value=>typeof value==='string'&&value.length<=maxImageLength&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value);
 
 const galleryTables=new Set(['admissions','renewals','mpe']);
-const imageConversions=new WeakMap();
-function imageData(file){
-  if(!imageConversions.has(file)) imageConversions.set(file,jpeg(file));
-  return imageConversions.get(file);
+const spreadsheetFormats={
+  xlsx:{mime:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',signature:[0x50,0x4b,0x03,0x04]},
+  xls:{mime:'application/vnd.ms-excel',signature:[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]},
+};
+const spreadsheetLimit=1_000_000;
+const spreadsheetExtension=name=>/\.(xlsx|xls)$/i.exec(name)?.[1].toLowerCase();
+function validSpreadsheet({name,data}){
+  const format=spreadsheetFormats[spreadsheetExtension(name)];
+  return Boolean(format&&typeof data==='string'&&data.length<=1_333_500&&
+    data.startsWith(`data:${format.mime};base64,`)&&/^[A-Za-z0-9+/]+={0,2}$/.test(data.split(',')[1]||''));
+}
+const conversions=new WeakMap();
+function attachmentData(file,allowSpreadsheet){
+  const format=allowSpreadsheet&&spreadsheetFormats[spreadsheetExtension(file.name)];
+  if(!conversions.has(file)) conversions.set(file,format?spreadsheetData(file,format):jpeg(file));
+  return conversions.get(file);
+}
+async function spreadsheetData(file,format){
+  if(file.size>spreadsheetLimit) throw Error('엑셀 파일은 1MB 이하로 첨부하세요.');
+  const header=new Uint8Array(await file.slice(0,format.signature.length).arrayBuffer());
+  if(!format.signature.every((byte,index)=>header[index]===byte)) throw Error('올바른 .xlsx 또는 .xls 엑셀 파일을 선택하세요.');
+  const blob=new Blob([file],{type:format.mime});
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(Error('엑셀 파일을 읽을 수 없습니다.'));
+    reader.readAsDataURL(blob);
+  });
 }
 function attachmentThumbnail({name,data}){
+  if(!validImage(data)){
+    const extension=spreadsheetExtension(name);
+    return `<a class="attachment-thumbnail attachment-spreadsheet" href="${e(data)}" download="${e(name)}" aria-label="${e(name)} 다운로드">
+      <strong>${e(extension?.toUpperCase())}</strong><span>${e(name)}</span><span>다운로드</span></a>`;
+  }
   return `<button type="button" class="attachment-thumbnail" data-attachment-preview aria-label="${e(name)} 크게 보기">
     <img src="${e(data)}" alt="${e(name)}" loading="lazy"><span>${e(name)}</span>
   </button>`;
 }
 export function attachmentFields(table,row,demo,linkedAttachments){
   if(!attachable.has(table)) return '';
-  const items=(row.attachments||[]).filter(item=>validImage(item.data));
   const gallery=galleryTables.has(table);
+  const allowed=item=>validImage(item.data)||gallery&&validSpreadsheet(item);
+  const items=(row.attachments||[]).filter(allowed);
+  const label=gallery?'파일':'이미지';
   const immediate=table==='mpe';
-  const remove=(item,name='remove-image')=>`<label class="field check"><input type="checkbox" name="${name}" value="${e(item.id)}"> 저장할 때 이 이미지 제거</label>`;
+  const remove=(item,name='remove-image')=>`<label class="field check"><input type="checkbox" name="${name}" value="${e(item.id)}"> 저장할 때 제거</label>`;
   const card=(item,linked)=>`<div class="attachment-card">${attachmentThumbnail(item)}
     ${immediate?`<button type="button" class="text-button attachment-remove" data-action="remove-mpe-image:${linked?'renewals':'mpe'}:${e(item.id)}" aria-label="${e(item.name)} 삭제">삭제</button>`
       :remove(item,linked?'remove-linked-image':'remove-image')}</div>`;
-  const linked=(linkedAttachments||[]).filter(item=>validImage(item.data));
+  const linked=(linkedAttachments||[]).filter(allowed);
   const saved=gallery
     ?`<div class="attachment-gallery">${items.map(item=>card(item,false)).join('')}${linked.map(item=>card(item,true)).join('')}</div>`
     :items.map(item=>`<details><summary>${e(item.name)} 보기</summary><img src="${e(item.data)}" alt="${e(item.name)}" loading="lazy">${remove(item)}</details>`).join('');
   const limit=linkedAttachments?maxAttachments*2:maxAttachments;
   const input=demo?'<label class="field check"><input type="checkbox" name="sample-image"> 가상 샘플 이미지 추가</label>'
-    :`<label class="field"><span>이미지 선택</span><input name="images" type="file" accept="image/*" multiple ${gallery?`data-attachment-files="${limit}"`:''}></label>${gallery?'<div class="attachment-gallery attachment-pending" aria-live="polite"></div>':''}`;
-  const actions=immediate?`<div class="attachment-actions"><button type="button" class="secondary" data-action="save-mpe-images">이미지 저장</button><span class="attachment-message" aria-live="polite"></span></div>`:'';
-  return `<fieldset class="attachments" ${immediate?'data-mpe-attachments':''}><legend>이미지 첨부</legend>${saved}${input}${actions}<p>이미지 최대 ${limit}장. 의사소견서 등은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
+    :`<label class="field"><span>${label} 선택</span><input name="images" type="file" accept="image/*${gallery?',.xlsx,.xls':''}" multiple ${gallery?`data-attachment-files="${limit}"`:''}></label>${gallery?'<div class="attachment-gallery attachment-pending" aria-live="polite"></div>':''}`;
+  const actions=immediate?`<div class="attachment-actions"><button type="button" class="secondary" data-action="save-mpe-images">파일 저장</button><span class="attachment-message" aria-live="polite"></span></div>`:'';
+  return `<fieldset class="attachments" ${immediate?'data-mpe-attachments':''}><legend>${label} 첨부</legend>${saved}${input}${actions}<p>${label} 최대 ${limit}개. ${gallery?'엑셀 파일은 1MB 이하. ':''}첨부 파일은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
 }
 export function previewAttachmentFiles(input){
   const list=input.closest('.attachments').querySelector('.attachment-pending');
@@ -43,10 +74,10 @@ export function previewAttachmentFiles(input){
     card.className='attachment-card';
     card.textContent=file.name+' 미리보기 준비 중…';
     list.append(card);
-    imageData(file).then(data=>{
+    attachmentData(file,true).then(data=>{
       card.innerHTML=attachmentThumbnail({name:file.name,data})+'<span class="attachment-pending-label">저장 전</span>';
     }).catch(()=>{
-      card.textContent=file.name+' · 미리보기를 열 수 없습니다.';
+      card.textContent=file.name+' · 첨부할 수 없는 파일입니다.';
     });
   }
 }
@@ -100,7 +131,7 @@ function sampleImage(){
   ctx.fillStyle='#242433';ctx.font='22px system-ui';ctx.fillText('시연용 문서 · 실제 개인정보 없음',36,143);
   return canvas.toDataURL('image/jpeg',0.8);
 }
-async function readAttachmentGroups(form,demo,groups){
+async function readAttachmentGroups(form,demo,groups,allowSpreadsheet=false){
   const data=new FormData(form);
   const retained=groups.map(({existing,removeName})=>{
     const removed=new Set(data.getAll(removeName));
@@ -109,22 +140,27 @@ async function readAttachmentGroups(form,demo,groups){
   const inputs=demo?[]:Array.from(form.elements.images.files).filter(file=>file.size>0);
   const sample=demo&&data.has('sample-image');
   const spaces=retained.reduce((total,items)=>total+Math.max(0,maxAttachments-items.length),0);
-  if(inputs.length+Number(sample)>spaces) throw Error(`이미지는 최대 ${groups.length*maxAttachments}장까지 첨부할 수 있습니다.`);
+  if(inputs.length+Number(sample)>spaces) throw Error(`첨부 파일은 최대 ${groups.length*maxAttachments}개까지 저장할 수 있습니다.`);
   const uploads=[];
   if(sample) uploads.push({id:crypto.randomUUID(),name:'가상 첨부 이미지.jpg',data:sampleImage()});
-  for(const file of inputs) uploads.push({id:crypto.randomUUID(),name:file.name.slice(0,120),data:await imageData(file)});
+  for(const file of inputs){
+    const extension=spreadsheetExtension(file.name);
+    const suffix=extension?file.name.slice(-extension.length-1):'';
+    const name=suffix?file.name.slice(0,-suffix.length).slice(0,120-suffix.length)+suffix:file.name.slice(0,120);
+    uploads.push({id:crypto.randomUUID(),name,data:await attachmentData(file,allowSpreadsheet)});
+  }
   for(const items of retained) items.push(...uploads.splice(0,Math.max(0,maxAttachments-items.length)));
   return retained;
 }
 export async function readAttachments(form,table,existing=[],demo){
   if(!attachable.has(table)) return undefined;
-  const [images]=await readAttachmentGroups(form,demo,[{existing,removeName:'remove-image'}]);
+  const [images]=await readAttachmentGroups(form,demo,[{existing,removeName:'remove-image'}],galleryTables.has(table));
   return images;
 }
 export function readRenewalAttachments(form,existing=[],linked,demo){
   const groups=[{existing,removeName:'remove-image'}];
   if(linked) groups.push({existing:linked,removeName:'remove-linked-image'});
-  return readAttachmentGroups(form,demo,groups);
+  return readAttachmentGroups(form,demo,groups,true);
 }
 const reportColors={
   '정상 출석':['#e5f4eb','#176742'],'병가':['#e6f0fb','#24558c'],'대리인':['#f0e8fc','#593786'],
