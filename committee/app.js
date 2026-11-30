@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=9c12402a0e3a';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=9c12402a0e3a';
-import {openStore} from './storage.js?v=9c12402a0e3a';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=9c12402a0e3a';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=abe25556efed';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=abe25556efed';
+import {openStore} from './storage.js?v=abe25556efed';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=abe25556efed';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -139,16 +139,28 @@ function rowCard(title,sub,action,end='',badges=''){
 }
 const urgent=()=>[...live(state.board),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
+const admissionStatus=status=>!status||status==='검토 중'?'진행 중':status;
+const admissionDate=row=>String((row.status==='승인'&&row.approvedOn)||row.date||'');
 const upcomingRenewalBands=[['one','1개월 전'],['two','2개월 전'],['three','3개월 전']];
 function metricCard([id,label,value,unit,symbol,detail]){
   const breakdown=Array.isArray(value);
-  const style=id==='members'?' metric-members':breakdown?' metric-renewals':'';
+  const style=id==='members'?' metric-members':breakdown?' metric-with-breakdown':'';
   const accessibleLabel=breakdown?'':` aria-label="${label} ${value}${unit}"`;
   const content=breakdown
-    ?`<span class="renewal-breakdown">${value.map(([period,count])=>
-      `<span class="renewal-breakdown-row"><span>${period}</span><strong>${count}명</strong></span>`).join('')}</span>`
+    ?`${detail?`<span class="metric-detail">${detail}</span>`:''}<span class="metric-breakdown">${value.map(([period,count])=>
+      `<span class="metric-breakdown-row"><span>${period}</span><strong>${count}${unit}</strong></span>`).join('')}</span>`
     :`<strong>${value}<small>${unit}</small></strong><span class="metric-detail">${detail}</span>`;
   return `<button class="metric${style}" data-action="go:${id}"${accessibleLabel}><div class="metric-top">${icon(symbol)}<span class="chevron" aria-hidden="true">↗</span></div><span class="metric-label">${label}</span>${content}</button>`;
+}
+function admissionCounts(month){
+  const counts=new Map();
+  for(const row of live(state.admissions)){
+    if(admissionDate(row).slice(0,7)!==month) continue;
+    const status=admissionStatus(row.status);
+    counts.set(status,(counts.get(status)||0)+1);
+  }
+  return ['승인','진행 중','보류','반려'].filter((status,index)=>index<2||counts.has(status))
+    .map(status=>[status,counts.get(status)||0]);
 }
 function dashboard(){
   const planned=upcomingMeetingDetails(state);
@@ -159,8 +171,8 @@ function dashboard(){
   const renewalCounts=upcomingRenewalBands.map(([key,label])=>[label,renewals[key].length]);
   const metrics=[
     ['members','BNI 전체 멤버',members.length,'명','♙','활동 멤버 기준'],
-    ['admissions',admissionsTitle,live(state.admissions).filter(row=>['검토 중','보류'].includes(row.status)).length,'건','＋','검토 또는 보류'],
-    ['renewals','갱신 대상 멤버',renewalCounts,'','↻'],
+    ['admissions',admissionsTitle,admissionCounts(localDate().slice(0,7)),'건','＋','이번 달'],
+    ['renewals','갱신 대상 멤버',renewalCounts,'명','↻'],
   ];
   return `<div class="welcome"><div><h1>멤버십 대시보드</h1><p>미다스챕터 멤버십위원회 전용 업무관리 서비스</p></div>${statusPill(store.demo?'가상 데이터':admin()?'관리자':'위원')}</div>${store.demo?'<p class="demo-note">시연 모드 · 실제 회원 정보는 입력하지 마세요.</p>':''}
   <div class="hero"><div class="hero-art" aria-hidden="true"></div><div class="hero-info"><span class="hero-label">◷　다음 주간회의</span><h2>${prettyDate(date)} · ${e(planned.time||weeklyMeetingTime)}</h2><p>한국시간 · 주간회의${planned.location?' · '+e(planned.location):''}</p></div><div class="hero-actions">${canOpen('attendance')?btn('출결 기록　→','go:attendance','hero-button'):''}${btn('주간보고 만들기　↗','report','hero-outline')}</div></div>
@@ -176,31 +188,37 @@ const labelOf=id=>entries.find(([key])=>key===id)?.[1]||({leaves:'병가',guests
 function allMenus(){
   return heading('전체 메뉴')+`<div class="toolbar">${btn('챕터 일정표','go:schedule')}</div>`+menus.map(([group,items])=>section(group,`<div class="menu-grid">${[...items].sort((a,b)=>visible().indexOf(a[0])-visible().indexOf(b[0])).filter(([id])=>visible().includes(id)||id==='settings'&&admin()).map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile')).join('')}</div>`)).join('');
 }
-function meetingMonthSections(records){
+function monthlyRecordSections(records,table){
+  const admissions=table==='admissions';
+  const dateOf=row=>admissions?admissionDate(row):String(row.date||'');
   const current=localDate().slice(0,7);
   const months=new Map(query.trim()?[]:[[current,[]]]);
   const undated=[];
   for(const row of records){
-    const month=String(row.date||'').slice(0,7);
+    const month=dateOf(row).slice(0,7);
     if(!/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(month)){undated.push(row);continue;}
     if(!months.has(month)) months.set(month,[]);
     months.get(month).push(row);
   }
-  const cards=rows=>rows.map(row=>rowCard(row.name||'회의록',row.date||'','edit:meetings:'+row.id,statusPill(row.status))).join('');
+  const cards=rows=>rows.map(row=>{
+    const detail=[dateOf(row),admissions&&(row.company||row.owner)].filter(Boolean).join(' · ');
+    return rowCard(row.name||(admissions?'입회 기록':'회의록'),detail,'edit:'+table+':'+row.id,
+      statusPill(admissions?admissionStatus(row.status):row.status));
+  }).join('');
   const ordered=[...months.keys()].filter(month=>month!==current).sort((a,b)=>b.localeCompare(a,'en'));
   if(months.has(current)) ordered.unshift(current);
   const sections=ordered.map(month=>{
-    const rows=months.get(month).sort((a,b)=>b.date.localeCompare(a.date,'en'));
-    return section(monthLabel(month),cards(rows)||empty('등록된 회의록이 없습니다.'));
+    const rows=months.get(month).sort((a,b)=>dateOf(b).localeCompare(dateOf(a),'en'));
+    return section(monthLabel(month),cards(rows)||empty(admissions?'등록된 입회 기록이 없습니다.':'등록된 회의록이 없습니다.'));
   });
-  if(undated.length) sections.push(section('회의 날짜 미등록',cards(undated)));
-  return sections.join('')||empty('표시할 회의록이 없습니다.');
+  if(undated.length) sections.push(section(admissions?'입회·심사 날짜 미등록':'회의 날짜 미등록',cards(undated)));
+  return sections.join('')||empty('표시할 기록이 없습니다.');
 }
 function listContent(table){
   const records=table==='members'?chapterRoster(state):table==='votes'?visibleVotes(state):live(state[table]).filter(row=>table!=='other'||row.kind!=='chapter-schedule');
   const candidates=table==='renewals'&&renewalFilter==='conditional'?records.filter(row=>row.status==='조건부 승인'):records;
-  const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,row.type,row.date,row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
-  if(table==='meetings') return meetingMonthSections(filtered);
+  const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,table==='admissions'?admissionStatus(row.status):'',row.type,row.date,table==='admissions'?row.approvedOn:'',row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
+  if(table==='meetings'||table==='admissions') return monthlyRecordSections(filtered,table);
   return filtered.map(row=>{
     if(table==='members'){
       const badges=memberBadges.filter(([key])=>hasMemberBadge(row,key)).map(([,label,color])=>
@@ -362,10 +380,10 @@ function updateMemberExpiry(form){
 function edit(table,id='',defaults={}){
   const existing=state[table].find(row=>row.id===id);
   if(table==='members'&&!admin()){if(existing) modal(e(existing.name),`<p>${e(existing.company)} · ${e(existing.specialty)}</p><p>경청표 번호 ${e(chapterRoster(state).find(member=>member.id===id)?.displayNumber||'미등록')} · 챕터 직무 ${e(existing.chapterRole||'미등록')} · 갱신월 ${e(existing.renewalMonth||'미등록')}</p><p>갱신 만료일 ${e(renewalSchedule(existing).expiry||'미등록')}</p>`);return;}
-  const row=existing||{id:crypto.randomUUID(),date:table==='visits'?localDate():meeting,applied:localDate(),...defaults};
+  const row=existing||{id:crypto.randomUUID(),date:['visits','admissions'].includes(table)?localDate():meeting,applied:localDate(),...defaults};
   const schedule=table==='members'?renewalSchedule(row):null;
   const initial=schedule?{...row,status:isWithdrawn(row.status)?'탈회':row.status,expiry:schedule.expiry,
-    renewalYear:row.renewalMonth?schedule.month.slice(0,4):''}:row;
+    renewalYear:row.renewalMonth?schedule.month.slice(0,4):''}:table==='admissions'?{...row,status:admissionStatus(row.status)}:row;
   const isSchedule=table==='other'&&row.kind==='chapter-schedule';
   const inputs=isSchedule?scheduleFields:fields[table];
   const originalTally=table==='votes'&&['yes','no','abstain'].some(key=>Object.hasOwn(row,key));
@@ -418,6 +436,11 @@ function edit(table,id='',defaults={}){
       if(updated.type==='대리인'&&updated.status==='참석'&&live(state.visitors).some(v=>v.id!==row.id&&v.type==='대리인'&&v.status==='참석'&&v.date===updated.date&&v.member===updated.member)) throw Error('이 멤버의 대리 참석이 이미 등록되어 있습니다.');
     }
     if(['leaves','renewals','letters','visits'].includes(table)&&!updated.member) throw Error('대상 멤버를 선택하세요.');
+    if(table==='admissions'){
+      if(updated.status!=='승인') updated.approvedOn='';
+      else if(!existing||updated.date!==row.date) updated.approvedOn=updated.date;
+      else updated.approvedOn=row.status==='승인'?(row.approvedOn||row.date):localDate();
+    }
     if(table==='renewals') Object.assign(updated,renewalDecision(row,updated));
     if(table==='leaves'&&updated.end<updated.start) throw Error('종료일은 시작일 이후여야 합니다.');
     if(table==='attendance'){
@@ -789,7 +812,7 @@ function updateMeetingDate(){
   if(!meetingPinned) meeting=date;
   const view=route();
   if((meetingChanged&&['home','attendance'].includes(view))||
-     (monthChanged&&(['home','meetings'].includes(view)||view==='renewals'&&!mpeMember))) render();
+     (monthChanged&&(['home','meetings','admissions'].includes(view)||view==='renewals'&&!mpeMember))) render();
 }
 function render(){
   if(!state) return;

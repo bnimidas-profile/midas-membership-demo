@@ -1,4 +1,4 @@
-import {visitorTypes,statuses,live} from './model.js?v=9c12402a0e3a';
+import {visitorTypes,statuses,live} from './model.js?v=abe25556efed';
 const f=(key,label,type='text',options)=>({key,label,type,options});
 const name=(label='제목')=>f('name',label);
 const date=(label='날짜')=>f('date',label,'date');
@@ -15,7 +15,7 @@ export const fields={
   attendance:[select('status','출결 상태',...statuses),f('early','지각과 동시에 조퇴','checkbox'),f('proxy','대리인 성명'),notes()],
   leaves:[member(),f('applied','신청일','date'),f('start','시작일','date'),f('end','종료일','date'),select('status','승인 여부','검토 중','승인','반려'),notes()],
   guests:[name('성명'),select('type','구분','디렉터','앰버서더')],
-  admissions:[name('신청자'),date('심사 날짜'),f('company','회사명'),f('specialty','전문분야'),select('status','심사 상태','검토 중','승인','보류','반려'),f('owner','담당 위원'),notes('심사 의견')],
+  admissions:[name('신청자'),date('심사 날짜'),f('company','회사명'),f('specialty','전문분야'),select('status','심사 상태','진행 중','승인','보류','반려'),f('owner','담당 위원'),notes('심사 의견')],
   renewals:[member(),date('결정 날짜'),select('status','갱신 상태','검토 중','승인','조건부 승인','보류','반려','미갱신'),notes('승인 의견 및 조건')],
   votes:[name('투표 안건'),date('투표 날짜'),select('status','진행 상태','예정','진행 중','완료'),notes('투표 설명 및 비고')],
   letters:[name('제목'),member(),date('발송 예정일'),select('status','진행 상태','작성 중','검토 중','발송 완료'),notes('레터 내용')],

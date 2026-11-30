@@ -92,10 +92,10 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .compact-date-editor .secondary{white-space:nowrap}
 
 
-.renewal-breakdown{display:grid;width:100%;gap:3px;margin-top:2px}
-.renewal-breakdown-row{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;color:var(--muted);font-size:.76rem}
-.renewal-breakdown-row+.renewal-breakdown-row{border-top:1px solid var(--line)}
-.metric-renewals .renewal-breakdown-row strong{flex:none;font-size:.85rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.metric-breakdown{display:grid;width:100%;gap:3px;margin-top:2px}
+.metric-breakdown-row{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;color:var(--muted);font-size:.76rem}
+.metric-breakdown-row+.metric-breakdown-row{border-top:1px solid var(--line)}
+.metric-with-breakdown .metric-breakdown-row strong{flex:none;font-size:.85rem;color:var(--ink);font-variant-numeric:tabular-nums}
 
 .attachment-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:8px 0}
 .attachment-message{font-size:.83rem}
