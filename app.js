@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=98700472c95f';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=98700472c95f';
-import {openStore} from './storage.js?v=98700472c95f';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,reportPng} from './media.js?v=98700472c95f';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=f3dc04539331';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=f3dc04539331';
+import {openStore} from './storage.js?v=f3dc04539331';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=f3dc04539331';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -405,7 +405,7 @@ function renewalDetails(member){
   const remove=admin()&&live(state.renewals).some(record=>record.id===row.id)
     ?btn('휴지통으로 이동','delete:renewals:'+row.id,'danger'):'';
   return `<form id="renewal-details-form" data-member="${e(member.id)}" class="panel form-panel">
-    ${formFields(renewalDetailsFields,row,state)}${attachmentFields('renewals',row,store.demo)}
+    ${formFields(renewalDetailsFields,row,state)}
     <p class="form-error" role="alert"></p>
     <div class="toolbar"><button class="primary" type="submit">갱신 정보 저장</button>${remove}</div>
   </form>`;
@@ -502,10 +502,12 @@ function mpeForm(member){
   const info=scoreInfo(row.criteria,scores);
   const minimum=row.mpeMinimum;
   const [evaluationDate,...details]=fields.mpe;
+  const renewal=currentRenewal(state,member);
+  const linkedAttachments=renewal?renewal.attachments||[]:undefined;
   return `${!row.confirmed?'<div class="notice">임시 평가표입니다. 실제 8개 항목과 배점을 확인한 뒤 설정에서 교체하세요.</div>':''}
     <form id="mpe-form" data-member="${e(member.id)}"><div class="panel eval-progress"><div><strong id="score">${minimum?'충족 '+info.total+' / '+row.criteria.length+' 항목':info.total+' / '+info.max+'점'}</strong><span id="progress-label">${info.answered} / ${row.criteria.length} 항목</span></div><progress id="progress" value="${info.answered}" max="${row.criteria.length||1}"></progress>${minimum?`<p>스프레드시트 기준 · ${minimum}개 이상 충족</p>`:''}</div>
     ${row.criteria.map((item,i)=>`<fieldset class="panel criterion" aria-labelledby="criterion-${i}"><h3 class="criterion-title" id="criterion-${i}">${e(item.name)}</h3><div class="criterion-controls">${mpeCriterionControls(item,i,row,scores)}</div></fieldset>`).join('')}
-    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo)}</div><div class="toolbar">${btn('출결 이력','stats:'+member.id)}${btn('평가 이력','mpehistory:'+member.id)}<button name="mode" value="draft" class="secondary">임시 저장</button><button name="mode" value="complete" class="primary">완료 처리</button>${row.status==='완료'?statusPill('완료'):''}</div><p class="form-error" role="alert"></p></form>`;
+    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo,linkedAttachments)}</div><div class="toolbar">${btn('출결 이력','stats:'+member.id)}${btn('평가 이력','mpehistory:'+member.id)}<button name="mode" value="draft" class="secondary">임시 저장</button><button name="mode" value="complete" class="primary">완료 처리</button>${row.status==='완료'?statusPill('완료'):''}</div><p class="form-error" role="alert"></p></form>`;
 }
 function readScores(form,criteria){
   const data=new FormData(form);
@@ -974,8 +976,7 @@ document.addEventListener('submit',async event=>{
     const submit=form.querySelector('[type=submit]');
     submit.disabled=true;
     try {
-      const attachments=await readAttachments(form,'renewals',row.attachments,store.demo);
-      await save([upsert('renewals',{...updated,...renewalDecision(row,updated),attachments})],{refresh:false});
+      await save([upsert('renewals',{...updated,...renewalDecision(row,updated)})],{refresh:false});
       if(form.isConnected) form.parentElement.innerHTML=renewalDetails(member);
     } catch(error){
       form.querySelector('.form-error').textContent=error.message;
@@ -1016,9 +1017,21 @@ document.addEventListener('submit',async event=>{
   const buttons=[...form.querySelectorAll('button[name=mode]')];
   buttons.forEach(button=>button.disabled=true);
   try {
-    const attachments=await readAttachments(form,'mpe',row.attachments,store.demo);
+    const renewal=currentRenewal(state,member);
+    const previous=renewal?renewal.attachments||[]:undefined;
+    const [attachments,linked]=await readRenewalAttachments(form,row.attachments,previous,store.demo);
     const owner=row.owner||(complete?(store.userId||'가상 위원'):'');
-    await save([upsert('mpe',{...row,...details,interviewerIds,scores,achieved,trainingCompletions,owner,assessment,attachments,status:complete?'완료':'임시 저장'})],{refresh:false});
+    const changes=[upsert('mpe',{...row,...details,interviewerIds,scores,achieved,trainingCompletions,owner,assessment,attachments,status:complete?'완료':'임시 저장'})];
+    if(linked&&(linked.length!==previous.length||linked.some((item,index)=>item!==previous[index]))){
+      const current=live(state.renewals).find(record=>record.id===renewal.id);
+      const latest=current?.attachments||[];
+      if(!current||latest.length!==previous.length||latest.some((item,index)=>{
+        const before=previous[index];
+        return item.id!==before.id||item.name!==before.name||item.data!==before.data;
+      })) throw Error('갱신 첨부가 변경되었습니다. 다시 열고 저장하세요.');
+      changes.push(upsert('renewals',{...current,attachments:linked}));
+    }
+    await save(changes,{refresh:false});
     if(form.isConnected) form.parentElement.innerHTML=mpeForm(member);
   }
   catch(failure){error.textContent=failure.message;buttons.forEach(button=>button.disabled=false);}

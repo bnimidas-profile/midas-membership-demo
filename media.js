@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=98700472c95f';
+import {escape as e} from './forms.js?v=f3dc04539331';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -16,22 +16,26 @@ function attachmentThumbnail({name,data}){
     <img src="${e(data)}" alt="${e(name)}" loading="lazy"><span>${e(name)}</span>
   </button>`;
 }
-export function attachmentFields(table,row,demo){
+export function attachmentFields(table,row,demo,linkedAttachments){
   if(!attachable.has(table)) return '';
   const items=(row.attachments||[]).filter(item=>validImage(item.data));
   const gallery=galleryTables.has(table);
-  const remove=item=>`<label class="field check"><input type="checkbox" name="remove-image" value="${e(item.id)}"> 저장할 때 이 이미지 제거</label>`;
+  const remove=(item,name='remove-image')=>`<label class="field check"><input type="checkbox" name="${name}" value="${e(item.id)}"> 저장할 때 이 이미지 제거</label>`;
+  const card=(item,linked)=>`<div class="attachment-card">${attachmentThumbnail(item)}
+    ${remove(item,linked?'remove-linked-image':'remove-image')}</div>`;
+  const linked=(linkedAttachments||[]).filter(item=>validImage(item.data));
   const saved=gallery
-    ?`<div class="attachment-gallery">${items.map(item=>`<div class="attachment-card">${attachmentThumbnail(item)}${remove(item)}</div>`).join('')}</div>`
+    ?`<div class="attachment-gallery">${items.map(item=>card(item,false)).join('')}${linked.map(item=>card(item,true)).join('')}</div>`
     :items.map(item=>`<details><summary>${e(item.name)} 보기</summary><img src="${e(item.data)}" alt="${e(item.name)}" loading="lazy">${remove(item)}</details>`).join('');
+  const limit=linkedAttachments?maxAttachments*2:maxAttachments;
   const input=demo?'<label class="field check"><input type="checkbox" name="sample-image"> 가상 샘플 이미지 추가</label>'
-    :`<label class="field"><span>이미지 선택</span><input name="images" type="file" accept="image/*" multiple ${gallery?'data-attachment-files':''}></label>${gallery?'<div class="attachment-gallery attachment-pending" aria-live="polite"></div>':''}`;
-  return `<fieldset class="attachments"><legend>이미지 첨부</legend>${saved}${input}<p>기록당 이미지 최대 10장. 의사소견서 등은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
+    :`<label class="field"><span>이미지 선택</span><input name="images" type="file" accept="image/*" multiple ${gallery?`data-attachment-files="${limit}"`:''}></label>${gallery?'<div class="attachment-gallery attachment-pending" aria-live="polite"></div>':''}`;
+  return `<fieldset class="attachments"><legend>이미지 첨부</legend>${saved}${input}<p>이미지 최대 ${limit}장. 의사소견서 등은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
 }
 export function previewAttachmentFiles(input){
   const list=input.closest('.attachments').querySelector('.attachment-pending');
   list.replaceChildren();
-  for(const file of Array.from(input.files).slice(0,maxAttachments)){
+  for(const file of Array.from(input.files).slice(0,Number(input.dataset.attachmentFiles))){
     const card=document.createElement('div');
     card.className='attachment-card';
     card.textContent=file.name+' 미리보기 준비 중…';
@@ -93,17 +97,31 @@ function sampleImage(){
   ctx.fillStyle='#242433';ctx.font='22px system-ui';ctx.fillText('시연용 문서 · 실제 개인정보 없음',36,143);
   return canvas.toDataURL('image/jpeg',0.8);
 }
-export async function readAttachments(form,table,existing=[],demo){
-  if(!attachable.has(table)) return undefined;
+async function readAttachmentGroups(form,demo,groups){
   const data=new FormData(form);
-  const removed=data.getAll('remove-image');
-  const keep=existing.filter(item=>!removed.includes(item.id));
+  const retained=groups.map(({existing,removeName})=>{
+    const removed=new Set(data.getAll(removeName));
+    return existing.filter(item=>!removed.has(item.id));
+  });
   const inputs=demo?[]:Array.from(form.elements.images.files).filter(file=>file.size>0);
   const sample=demo&&data.has('sample-image');
-  if(keep.length+inputs.length+Number(sample)>maxAttachments) throw Error('이미지는 기록당 최대 10장까지 첨부할 수 있습니다.');
-  if(sample) keep.push({id:crypto.randomUUID(),name:'가상 첨부 이미지.jpg',data:sampleImage()});
-  for(const file of inputs) keep.push({id:crypto.randomUUID(),name:file.name.slice(0,120),data:await imageData(file)});
-  return keep;
+  const spaces=retained.reduce((total,items)=>total+Math.max(0,maxAttachments-items.length),0);
+  if(inputs.length+Number(sample)>spaces) throw Error(`이미지는 최대 ${groups.length*maxAttachments}장까지 첨부할 수 있습니다.`);
+  const uploads=[];
+  if(sample) uploads.push({id:crypto.randomUUID(),name:'가상 첨부 이미지.jpg',data:sampleImage()});
+  for(const file of inputs) uploads.push({id:crypto.randomUUID(),name:file.name.slice(0,120),data:await imageData(file)});
+  for(const items of retained) items.push(...uploads.splice(0,Math.max(0,maxAttachments-items.length)));
+  return retained;
+}
+export async function readAttachments(form,table,existing=[],demo){
+  if(!attachable.has(table)) return undefined;
+  const [images]=await readAttachmentGroups(form,demo,[{existing,removeName:'remove-image'}]);
+  return images;
+}
+export function readRenewalAttachments(form,existing=[],linked,demo){
+  const groups=[{existing,removeName:'remove-image'}];
+  if(linked) groups.push({existing:linked,removeName:'remove-linked-image'});
+  return readAttachmentGroups(form,demo,groups);
 }
 const reportColors={
   '정상 출석':['#e5f4eb','#176742'],'병가':['#e6f0fb','#24558c'],'대리인':['#f0e8fc','#593786'],
