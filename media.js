@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=16739e8f157d';
+import {escape as e} from './forms.js?v=9f8b7c2f7397';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -20,9 +20,11 @@ export function attachmentFields(table,row,demo,linkedAttachments){
   if(!attachable.has(table)) return '';
   const items=(row.attachments||[]).filter(item=>validImage(item.data));
   const gallery=galleryTables.has(table);
+  const immediate=table==='mpe';
   const remove=(item,name='remove-image')=>`<label class="field check"><input type="checkbox" name="${name}" value="${e(item.id)}"> 저장할 때 이 이미지 제거</label>`;
   const card=(item,linked)=>`<div class="attachment-card">${attachmentThumbnail(item)}
-    ${remove(item,linked?'remove-linked-image':'remove-image')}</div>`;
+    ${immediate?`<button type="button" class="text-button attachment-remove" data-action="remove-mpe-image:${linked?'renewals':'mpe'}:${e(item.id)}" aria-label="${e(item.name)} 삭제">삭제</button>`
+      :remove(item,linked?'remove-linked-image':'remove-image')}</div>`;
   const linked=(linkedAttachments||[]).filter(item=>validImage(item.data));
   const saved=gallery
     ?`<div class="attachment-gallery">${items.map(item=>card(item,false)).join('')}${linked.map(item=>card(item,true)).join('')}</div>`
@@ -30,7 +32,8 @@ export function attachmentFields(table,row,demo,linkedAttachments){
   const limit=linkedAttachments?maxAttachments*2:maxAttachments;
   const input=demo?'<label class="field check"><input type="checkbox" name="sample-image"> 가상 샘플 이미지 추가</label>'
     :`<label class="field"><span>이미지 선택</span><input name="images" type="file" accept="image/*" multiple ${gallery?`data-attachment-files="${limit}"`:''}></label>${gallery?'<div class="attachment-gallery attachment-pending" aria-live="polite"></div>':''}`;
-  return `<fieldset class="attachments"><legend>이미지 첨부</legend>${saved}${input}<p>이미지 최대 ${limit}장. 의사소견서 등은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
+  const actions=immediate?`<div class="attachment-actions"><button type="button" class="secondary" data-action="save-mpe-images">이미지 저장</button><span class="attachment-message" aria-live="polite"></span></div>`:'';
+  return `<fieldset class="attachments" ${immediate?'data-mpe-attachments':''}><legend>이미지 첨부</legend>${saved}${input}${actions}<p>이미지 최대 ${limit}장. 의사소견서 등은 권한 있는 위원만 열람할 수 있습니다.</p></fieldset>`;
 }
 export function previewAttachmentFiles(input){
   const list=input.closest('.attachments').querySelector('.attachment-pending');
