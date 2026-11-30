@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,scoreInfo,statuses,workbookChanges} from './model.js?v=569aa4674607';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=569aa4674607';
-import {openStore} from './storage.js?v=569aa4674607';
-import {attachmentFields,readAttachments,reportPng} from './media.js?v=569aa4674607';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,scoreInfo,statuses,workbookChanges} from './model.js?v=79eacf614e99';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=79eacf614e99';
+import {openStore} from './storage.js?v=79eacf614e99';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,reportPng} from './media.js?v=79eacf614e99';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -21,6 +21,7 @@ function go(id){
 }
 function syncNavigation(){
   if(!state) return;
+  document.querySelector('#attachment-viewer')?.close();
   const list=route()==='renewals'?window.history.state?.renewalList:null;
   const memberId=/^#renewals\/([a-zA-Z0-9_-]+)$/.exec(location.hash)?.[1];
   mpeMember=live(state.members).some(member=>member.id===memberId)?memberId:'';
@@ -839,6 +840,8 @@ async function action(value){
   }
 }
 document.addEventListener('click',event=>{
+  const preview=event.target.closest('[data-attachment-preview]');
+  if(preview) return openAttachmentViewer(preview);
   const button=event.target.closest('[data-action]');
   if(button?.dataset.action==='remove-agenda'){
     const list=dialog.querySelector('#agendas');
@@ -858,6 +861,7 @@ document.addEventListener('input',event=>{
   if(targets) targets.innerHTML=renewalGroupList();
 });
 document.addEventListener('change',event=>{
+  if(event.target.matches('[data-attachment-files]')) return previewAttachmentFiles(event.target);
   if(event.target.matches('dialog [name=renewalMonth],dialog [name=renewalYear]')){
     updateMemberExpiry(event.target.form);
     return;

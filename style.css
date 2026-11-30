@@ -66,3 +66,17 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .metric-members strong{grid-column:2;grid-row:2/4;align-self:center;font-size:clamp(1.9rem,5vw,2.5rem)}
 .metric-members:only-child{grid-column:1/-1}
 .metric-members:nth-last-child(2)+.metric{grid-column:span 2}
+
+.attachment-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));gap:9px;margin:8px 0}
+.attachment-gallery:empty{display:none}
+.attachment-card{min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:9px;background:#fff}
+.attachment-thumbnail{display:block;width:100%;padding:5px;border:0;border-radius:9px;background:#fff;text-align:left}
+.attachments .attachment-thumbnail img{width:100%;height:88px;object-fit:contain;background:var(--bg);border:0;border-radius:5px}
+.attachment-thumbnail span,.attachment-pending-label{display:block;padding:4px;font-size:.75rem;line-height:1.35;overflow-wrap:anywhere}
+.attachment-card .check{margin:0;padding:0 6px;font-size:.72rem}
+.attachment-viewer{width:min(calc(100% - 20px),920px)}
+.attachment-viewer .dialog-head h2{min-width:0;overflow-wrap:anywhere}
+.attachment-viewer .dialog-body{display:grid;place-items:center;background:var(--bg)}
+.attachment-viewer .dialog-body img{display:block;max-width:100%;max-height:70dvh;object-fit:contain}
+.attachment-viewer footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.attachment-download{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
