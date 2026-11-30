@@ -314,9 +314,22 @@ export function automaticMpeScore(item,value){
   const target=mpeCriterionTarget(item);
   if(target&&Number.isFinite(value)&&value>=0) return Number(value>=target.minimum);
 }
-export function mpeScores(criteria,scores={},achieved={}){
+export function isMpeTraining(item){
+  const name=item.name.replace(/\s+/g,'');
+  return item.scores.length===2&&item.scores.includes(0)&&item.scores.includes(1)&&
+    name.includes('멘토입문교육')&&/MSP/i.test(name);
+}
+export function mpeTrainingCompletion(completion,previousScore){
+  return completion??{mentor:previousScore===1,msp:previousScore===1};
+}
+export function mpeScores(criteria,scores={},achieved={},trainingCompletions={}){
   const result={...scores};
   criteria.forEach((item,index)=>{
+    if(isMpeTraining(item)){
+      const {mentor,msp}=mpeTrainingCompletion(trainingCompletions[index],scores[index]);
+      result[index]=Number(mentor===true&&msp===true);
+      return;
+    }
     const score=automaticMpeScore(item,achieved[index]);
     if(score!==undefined) result[index]=score;
   });

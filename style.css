@@ -80,3 +80,9 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-viewer .dialog-body img{display:block;max-width:100%;max-height:70dvh;object-fit:contain}
 .attachment-viewer footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .attachment-download{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+
+
+.training-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.training-choices label{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:.84rem;cursor:pointer}
+.training-choices input{width:18px;min-height:0;height:18px;accent-color:var(--red)}
+.training-choices .pill.red{background:#fce9ee;color:#a41533}

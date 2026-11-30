@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=95fc1ccf549e';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=95fc1ccf549e';
-import {openStore} from './storage.js?v=95fc1ccf549e';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,reportPng} from './media.js?v=95fc1ccf549e';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,renewalTargets,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=98700472c95f';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=98700472c95f';
+import {openStore} from './storage.js?v=98700472c95f';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,reportPng} from './media.js?v=98700472c95f';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -84,7 +84,7 @@ function nav(){
 const heading=(title,description='')=>`<div class="page-head"><h1>${title}</h1>${description?`<p>${description}</p>`:''}</div>`;
 const section=(title,body,extra='')=>`<section><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`;
 const prettyDate=date=>date?new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z')):'미정';
-const statusColors={'정상 출석':'green','참석':'green','완료':'green','갱신완료':'green','승인':'green','조건부 승인':'amber','활동':'green','충족':'green','병가':'blue','대리인':'violet','조퇴':'teal','지각':'amber','결석':'red','불참':'red','보완 필요':'red','미갱신':'red','휴회':'gray','미확인':'gray'};
+const statusColors={'정상 출석':'green','참석':'green','완료':'green','갱신완료':'green','승인':'green','조건부 승인':'amber','활동':'green','충족':'green','미충족':'red','병가':'blue','대리인':'violet','조퇴':'teal','지각':'amber','결석':'red','불참':'red','보완 필요':'red','미갱신':'red','휴회':'gray','미확인':'gray'};
 const statusPill=status=>status?`<span class="pill ${statusColors[status]||''}">${e(status)}</span>`:'';
 const renewalStatus=status=>status==='승인'?'갱신완료':status;
 const memberBadges=[
@@ -415,7 +415,7 @@ function renewalMemberList(){
   const members=live(state.members).filter(row=>!isWithdrawn(row.status)||evaluated.has(row.id));
   return members.filter(row=>row.name.toLowerCase().includes(query.toLowerCase())).map(row=>{
     const evaluation=currentMpe(state,row);
-    const info=evaluation?scoreInfo(evaluation.criteria,mpeScores(evaluation.criteria,evaluation.scores,evaluation.achieved)):null;
+    const info=evaluation?scoreInfo(evaluation.criteria,mpeScores(evaluation.criteria,evaluation.scores,evaluation.achieved,evaluation.trainingCompletions)):null;
     return rowCard(row.name,'만료일 '+(renewalSchedule(row).expiry||'미등록')+(info?' · '+info.answered+'/'+evaluation.criteria.length+' 항목':''),'renewal:'+row.id,statusPill(evaluation?.assessment)+statusPill(evaluation?.status||'미완료'));
   }).join('')||empty('표시할 회원이 없습니다.');
 }
@@ -482,22 +482,40 @@ function interviewerFields(row){
   </label>`).join('');
   return `<fieldset class="meeting-attendees"><legend>인터뷰 참여 위원</legend>${choices||empty('등록된 위원이 없습니다.')}</fieldset>`;
 }
+function mpeCriterionControls(item,index,row,scores){
+  if(isMpeTraining(item)){
+    const completion=mpeTrainingCompletion(row.trainingCompletions?.[index],row.scores[index]);
+    const choices=[['mentor','멘토입문교육'],['msp','MSP']].map(([key,label])=>
+      `<label><input type="checkbox" name="training-${index}-${key}" data-training-index="${index}" ${completion[key]?'checked':''}> ${label}</label>`).join('');
+    return `<div class="training-choices">${choices}<span data-training-result="${index}" aria-live="polite">
+      ${statusPill(scores[index]===1?'충족':'미충족')}</span></div>`;
+  }
+  const radios=item.scores.map(score=>`<label><input type="radio" name="score-${index}" value="${e(score)}" ${scores[index]===score?'checked':''}>
+    <span class="${row.mpeMinimum?(score===1?'green':'red'):''}">${row.mpeMinimum?(score===1?'충족':'미충족'):e(score)}</span></label>`).join('');
+  return `<div class="score-options">${radios}</div>${mpeMeasure(item,index,row.achieved?.[index])}`;
+}
 function mpeForm(member){
   const settings=config(state);
   const existing=currentMpe(state,member);
   const row=existing||{id:crypto.randomUUID(),member:member.id,cycle:renewalSchedule(member).expiry,date:localDate(),criteria:settings.criteria,confirmed:settings.confirmed,mpeMinimum:settings.mpeMinimum,scores:{}};
-  const scores=mpeScores(row.criteria,row.scores,row.achieved);
+  const scores=mpeScores(row.criteria,row.scores,row.achieved,row.trainingCompletions);
   const info=scoreInfo(row.criteria,scores);
   const minimum=row.mpeMinimum;
   const [evaluationDate,...details]=fields.mpe;
   return `${!row.confirmed?'<div class="notice">임시 평가표입니다. 실제 8개 항목과 배점을 확인한 뒤 설정에서 교체하세요.</div>':''}
     <form id="mpe-form" data-member="${e(member.id)}"><div class="panel eval-progress"><div><strong id="score">${minimum?'충족 '+info.total+' / '+row.criteria.length+' 항목':info.total+' / '+info.max+'점'}</strong><span id="progress-label">${info.answered} / ${row.criteria.length} 항목</span></div><progress id="progress" value="${info.answered}" max="${row.criteria.length||1}"></progress>${minimum?`<p>스프레드시트 기준 · ${minimum}개 이상 충족</p>`:''}</div>
-    ${row.criteria.map((item,i)=>`<fieldset class="panel criterion" aria-labelledby="criterion-${i}"><h3 class="criterion-title" id="criterion-${i}">${e(item.name)}</h3><div class="criterion-controls"><div class="score-options">${item.scores.map(score=>`<label><input type="radio" name="score-${i}" value="${e(score)}" ${scores[i]===score?'checked':''}><span class="${minimum?(score===1?'green':'red'):''}">${minimum?(score===1?'충족':'미충족'):e(score)}</span></label>`).join('')}</div>${mpeMeasure(item,i,row.achieved?.[i])}</div></fieldset>`).join('')}
+    ${row.criteria.map((item,i)=>`<fieldset class="panel criterion" aria-labelledby="criterion-${i}"><h3 class="criterion-title" id="criterion-${i}">${e(item.name)}</h3><div class="criterion-controls">${mpeCriterionControls(item,i,row,scores)}</div></fieldset>`).join('')}
     <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo)}</div><div class="toolbar">${btn('출결 이력','stats:'+member.id)}${btn('평가 이력','mpehistory:'+member.id)}<button name="mode" value="draft" class="secondary">임시 저장</button><button name="mode" value="complete" class="primary">완료 처리</button>${row.status==='완료'?statusPill('완료'):''}</div><p class="form-error" role="alert"></p></form>`;
 }
 function readScores(form,criteria){
   const data=new FormData(form);
   return Object.fromEntries(criteria.flatMap((_,i)=>data.has('score-'+i)?[[i,Number(data.get('score-'+i))]]:[]));
+}
+function readTrainingCompletions(data,criteria){
+  return Object.fromEntries(criteria.flatMap((item,index)=>isMpeTraining(item)?[[index,{
+    mentor:data.has('training-'+index+'-mentor'),
+    msp:data.has('training-'+index+'-msp'),
+  }]]:[]));
 }
 function readMpeMeasure(value){
   return value===''||value==null?undefined:Number(value.replaceAll(',',''));
@@ -507,13 +525,17 @@ function updateMpeProgress(form,index,clearChoice=false){
   const evaluation=currentMpe(state,member)||config(state);
   const criteria=evaluation.criteria;
   const item=criteria[index];
-  const score=automaticMpeScore(item,readMpeMeasure(form.elements['achieved-'+index].value));
+  const score=automaticMpeScore(item,readMpeMeasure(form.elements['achieved-'+index]?.value));
   if(score!==undefined||clearChoice&&mpeCriterionTarget(item)){
     for(const choice of form.querySelectorAll(`[name="score-${index}"]`)){
       choice.checked=Number(choice.value)===score;
     }
   }
-  const info=scoreInfo(criteria,readScores(form,criteria));
+  const completion=readTrainingCompletions(new FormData(form),criteria);
+  const scores=mpeScores(criteria,readScores(form,criteria),{},completion);
+  const trainingResult=form.querySelector(`[data-training-result="${index}"]`);
+  if(trainingResult) trainingResult.innerHTML=statusPill(scores[index]===1?'충족':'미충족');
+  const info=scoreInfo(criteria,scores);
   form.querySelector('#score').textContent=evaluation.mpeMinimum?'충족 '+info.total+' / '+criteria.length+' 항목':info.total+' / '+info.max+'점';
   form.querySelector('#progress-label').textContent=info.answered+' / '+criteria.length+' 항목';
   form.querySelector('#progress').value=info.answered;
@@ -935,7 +957,9 @@ document.addEventListener('change',event=>{
   if(event.target.id==='meeting'){if(event.target.value){meeting=event.target.value;meetingPinned=true;render();}return;}
   if(event.target.id==='report-date'&&event.target.value){updateReport(event.target.value).catch(error=>notify(error.message));return;}
   const form=event.target.form;
-  if(form?.id==='mpe-form'&&event.target.name.startsWith('score-')){
+  if(form?.id==='mpe-form'&&event.target.matches('[data-training-index]')){
+    updateMpeProgress(form,Number(event.target.dataset.trainingIndex));
+  } else if(form?.id==='mpe-form'&&event.target.name.startsWith('score-')){
     updateMpeProgress(form,Number(event.target.name.slice('score-'.length)));
   }
 });
@@ -977,11 +1001,12 @@ document.addEventListener('submit',async event=>{
   }
   const allowedInterviewers=interviewerOptions(row);
   const interviewerIds=[...new Set(data.getAll('interviewer'))].filter(id=>allowedInterviewers.has(id));
-  const achieved=Object.fromEntries(row.criteria.flatMap((_,index)=>{
-    const value=readMpeMeasure(data.get('achieved-'+index));
+  const achieved=Object.fromEntries(row.criteria.flatMap((item,index)=>{
+    const value=isMpeTraining(item)?row.achieved?.[index]:readMpeMeasure(data.get('achieved-'+index));
     return value===undefined?[]:[[index,value]];
   }));
-  const scores=mpeScores(row.criteria,readScores(form,row.criteria),achieved);
+  const trainingCompletions=readTrainingCompletions(data,row.criteria);
+  const scores=mpeScores(row.criteria,readScores(form,row.criteria),achieved,trainingCompletions);
   if(complete&&scoreInfo(row.criteria,scores).answered!==8){error.textContent='완료하려면 8개 항목을 모두 평가하세요.';return;}
   if(Object.values(achieved).some(value=>!Number.isFinite(value)||value<0)){
     error.textContent='달성 수치는 0 이상의 숫자로 입력하세요.';
@@ -993,7 +1018,7 @@ document.addEventListener('submit',async event=>{
   try {
     const attachments=await readAttachments(form,'mpe',row.attachments,store.demo);
     const owner=row.owner||(complete?(store.userId||'가상 위원'):'');
-    await save([upsert('mpe',{...row,...details,interviewerIds,scores,achieved,owner,assessment,attachments,status:complete?'완료':'임시 저장'})],{refresh:false});
+    await save([upsert('mpe',{...row,...details,interviewerIds,scores,achieved,trainingCompletions,owner,assessment,attachments,status:complete?'완료':'임시 저장'})],{refresh:false});
     if(form.isConnected) form.parentElement.innerHTML=mpeForm(member);
   }
   catch(failure){error.textContent=failure.message;buttons.forEach(button=>button.disabled=false);}
