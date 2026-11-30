@@ -296,6 +296,32 @@ function auditRecord(row){
   if(!Array.isArray(row?.attachments)) return row;
   return {...row,attachments:row.attachments.map(({data,...metadata})=>metadata)};
 }
+const wonMultipliers={'천만':10_000_000,'백만':1_000_000,'만':10_000,'천':1_000};
+export function mpeCriterionTarget(item){
+  if(item.scores.length!==2||!item.scores.includes(0)||!item.scores.includes(1)) return undefined;
+  const annual=/\(연\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(회|건|명|점)\s*\)/u.exec(item.name);
+  if(annual) return {minimum:Number(annual[1].replaceAll(',','')),unit:annual[2],period:'연간'};
+  const match=/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(천만|백만|만|천)?\s*(원|점|회|건|명)\s*이상/u.exec(item.name);
+  if(!match) return undefined;
+  const [,value,magnitude,unit]=match;
+  const minimum=Number(value.replaceAll(',',''))*(wonMultipliers[magnitude]||1);
+  if(!Number.isFinite(minimum)) return undefined;
+  const period=/주\s*평균/u.test(item.name)?'주 평균':/월\s*평균/u.test(item.name)?'월 평균':
+    /연간|연\s*\d/u.test(item.name)?'연간':'';
+  return {minimum,unit,period};
+}
+export function automaticMpeScore(item,value){
+  const target=mpeCriterionTarget(item);
+  if(target&&Number.isFinite(value)&&value>=0) return Number(value>=target.minimum);
+}
+export function mpeScores(criteria,scores={},achieved={}){
+  const result={...scores};
+  criteria.forEach((item,index)=>{
+    const score=automaticMpeScore(item,achieved[index]);
+    if(score!==undefined) result[index]=score;
+  });
+  return result;
+}
 export function scoreInfo(criteria,scores={}) {
   const selected=criteria.filter((item,i)=>item.scores.includes(scores[i]));
   return {answered:selected.length,total:selected.reduce((sum,item)=>sum+scores[criteria.indexOf(item)],0),max:criteria.reduce((sum,item)=>sum+Math.max(...item.scores),0)};
