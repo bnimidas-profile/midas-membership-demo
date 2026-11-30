@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=f1e504ddbb5f';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=f1e504ddbb5f';
-import {openStore} from './storage.js?v=f1e504ddbb5f';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=f1e504ddbb5f';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=d6dc06bdbdd0';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=d6dc06bdbdd0';
+import {openStore} from './storage.js?v=d6dc06bdbdd0';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=d6dc06bdbdd0';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -103,6 +103,7 @@ function rowCard(title,sub,action,end='',badges=''){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${e(title)}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const urgent=()=>[...live(state.board),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
+const admissionsTitle='신규 입회 멤버';
 const upcomingRenewalBands=[['one','1개월 전'],['two','2개월 전'],['three','3개월 전']];
 function metricCard([id,label,value,unit,symbol,detail]){
   const breakdown=Array.isArray(value);
@@ -123,7 +124,7 @@ function dashboard(){
   const renewalCounts=upcomingRenewalBands.map(([key,label])=>[label,renewals[key].length]);
   const metrics=[
     ['members','BNI 전체 멤버',members.length,'명','♙','활동 멤버 기준'],
-    ['admissions','신규 입회 심사',live(state.admissions).filter(row=>['검토 중','보류'].includes(row.status)).length,'건','＋','검토 또는 보류'],
+    ['admissions',admissionsTitle,live(state.admissions).filter(row=>['검토 중','보류'].includes(row.status)).length,'건','＋','검토 또는 보류'],
     ['renewals','갱신 대상 멤버',renewalCounts,'','↻'],
   ];
   return `<div class="welcome"><div><h1>멤버십 대시보드</h1><p>미다스챕터 멤버십위원회 전용 업무관리 서비스</p></div>${statusPill(store.demo?'가상 데이터':admin()?'관리자':'위원')}</div>${store.demo?'<p class="demo-note">시연 모드 · 실제 회원 정보는 입력하지 마세요.</p>':''}
@@ -189,7 +190,7 @@ function generic(table){
   const tabs=renewals?`<div class="tabs">${[['all','전체 기록'],['conditional','조건부 승인'],['members','전체 회원']]
     .map(([filter,label])=>btn(label,'renewal-filter:'+filter,renewalFilter===filter?'selected':'secondary')).join('')}</div>`:'';
   const records=`<div class="toolbar">${search(allMembers?'멤버 이름 검색':'이름 또는 기록 검색')}${create}</div><div id="results">${allMembers?renewalMemberList():listContent(table)}</div>`;
-  return heading(labelOf(table))+tabs+targets+
+  return heading(table==='admissions'?admissionsTitle:labelOf(table))+tabs+targets+
     (table==='board'?boardShortcuts()+section('일반 업무',records):renewals&&!allMembers?section('갱신 기록',records):records);
 }
 function resizeAgenda(input){
