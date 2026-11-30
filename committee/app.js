@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=131f49b2ee45';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=131f49b2ee45';
-import {openStore} from './storage.js?v=131f49b2ee45';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=131f49b2ee45';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=bb1547c16f11';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=bb1547c16f11';
+import {openStore} from './storage.js?v=bb1547c16f11';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=bb1547c16f11';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');

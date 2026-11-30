@@ -82,7 +82,7 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-download{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 
 
-.training-choices{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto}
+.training-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .training-choices label{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.84rem;cursor:pointer}
 .training-choices input{width:18px;min-height:0;height:18px;margin:0;accent-color:var(--red)}
 .score-options .training-selected.green{background:#12633f;border-color:#12633f;color:#fff}
