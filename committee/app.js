@@ -1,12 +1,12 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=7c7e70db6118';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=7c7e70db6118';
-import {openStore} from './storage.js?v=7c7e70db6118';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=7c7e70db6118';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=9c12402a0e3a';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=9c12402a0e3a';
+import {openStore} from './storage.js?v=9c12402a0e3a';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=9c12402a0e3a';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
 let store,state,meeting,query='',mpeMember='',attendanceMode='meeting',historyMode='meetings',renewalFilter='all';
-let meetingPinned=false,lastUpcoming,lastRenewalMonth,calendarMonth;
+let meetingPinned=false,lastUpcoming,lastMonth,calendarMonth;
 let promptInstall,reportFile,reportUrl,reportRevision=0;
 let toastTimer,mpeSaving=false;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptInstall=event;});
@@ -176,10 +176,31 @@ const labelOf=id=>entries.find(([key])=>key===id)?.[1]||({leaves:'병가',guests
 function allMenus(){
   return heading('전체 메뉴')+`<div class="toolbar">${btn('챕터 일정표','go:schedule')}</div>`+menus.map(([group,items])=>section(group,`<div class="menu-grid">${[...items].sort((a,b)=>visible().indexOf(a[0])-visible().indexOf(b[0])).filter(([id])=>visible().includes(id)||id==='settings'&&admin()).map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile')).join('')}</div>`)).join('');
 }
+function meetingMonthSections(records){
+  const current=localDate().slice(0,7);
+  const months=new Map(query.trim()?[]:[[current,[]]]);
+  const undated=[];
+  for(const row of records){
+    const month=String(row.date||'').slice(0,7);
+    if(!/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(month)){undated.push(row);continue;}
+    if(!months.has(month)) months.set(month,[]);
+    months.get(month).push(row);
+  }
+  const cards=rows=>rows.map(row=>rowCard(row.name||'회의록',row.date||'','edit:meetings:'+row.id,statusPill(row.status))).join('');
+  const ordered=[...months.keys()].filter(month=>month!==current).sort((a,b)=>b.localeCompare(a,'en'));
+  if(months.has(current)) ordered.unshift(current);
+  const sections=ordered.map(month=>{
+    const rows=months.get(month).sort((a,b)=>b.date.localeCompare(a.date,'en'));
+    return section(monthLabel(month),cards(rows)||empty('등록된 회의록이 없습니다.'));
+  });
+  if(undated.length) sections.push(section('회의 날짜 미등록',cards(undated)));
+  return sections.join('')||empty('표시할 회의록이 없습니다.');
+}
 function listContent(table){
   const records=table==='members'?chapterRoster(state):table==='votes'?visibleVotes(state):live(state[table]).filter(row=>table!=='other'||row.kind!=='chapter-schedule');
   const candidates=table==='renewals'&&renewalFilter==='conditional'?records.filter(row=>row.status==='조건부 승인'):records;
   const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,row.type,row.date,row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
+  if(table==='meetings') return meetingMonthSections(filtered);
   return filtered.map(row=>{
     if(table==='members'){
       const badges=memberBadges.filter(([key])=>hasMemberBadge(row,key)).map(([,label,color])=>
@@ -761,14 +782,14 @@ function updateMeetingDate(){
   const date=upcomingMeeting(state);
   const month=localDate().slice(0,7);
   const meetingChanged=date!==lastUpcoming;
-  const monthChanged=month!==lastRenewalMonth;
+  const monthChanged=month!==lastMonth;
   if(!meetingChanged&&!monthChanged) return;
   lastUpcoming=date;
-  lastRenewalMonth=month;
+  lastMonth=month;
   if(!meetingPinned) meeting=date;
   const view=route();
   if((meetingChanged&&['home','attendance'].includes(view))||
-     (monthChanged&&(view==='home'||view==='renewals'&&!mpeMember))) render();
+     (monthChanged&&(['home','meetings'].includes(view)||view==='renewals'&&!mpeMember))) render();
 }
 function render(){
   if(!state) return;
@@ -1187,7 +1208,7 @@ async function boot(){
     app.innerHTML=header()+`<main>${heading('BNI 미다스 멤버십위원회','승인된 위원 전용 업무 공간')}${store.denied?'<p class="notice">이 계정에 접근 권한이 없습니다.</p>'+btn('로그아웃','logout'):btn('Google 계정으로 로그인','login','primary')}</main>`;
     return;
   }
-  state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastRenewalMonth=localDate().slice(0,7);syncNavigation();
+  state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastMonth=localDate().slice(0,7);syncNavigation();
   setInterval(updateMeetingDate,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateMeetingDate();});
   if(store.demo&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
