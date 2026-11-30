@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=bb1547c16f11';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=bb1547c16f11';
-import {openStore} from './storage.js?v=bb1547c16f11';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=bb1547c16f11';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=16739e8f157d';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=16739e8f157d';
+import {openStore} from './storage.js?v=16739e8f157d';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=16739e8f157d';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -499,6 +499,7 @@ function trainingResult(score){
     `<span class="${value===score?'training-selected '+color:''}" ${value===score?'aria-current="true"':''}>${label}</span>`).join('');
 }
 const mpeSummary=(info,minimum,count)=>minimum?'충족 '+info.total+' / '+count+' 항목':info.total+' / '+info.max+'점';
+const mpeAssessmentSummary=(info,minimum,count)=>'('+(minimum?'충족 '+info.total+'/'+count:mpeSummary(info,minimum,count))+')';
 function mpeCriterionControls(item,index,row,scores){
   if(isMpeTraining(item)){
     const completion=mpeTrainingCompletion(row.trainingCompletions?.[index],row.scores[index]);
@@ -524,7 +525,7 @@ function mpeFields(member){
   return `${!row.confirmed?'<div class="notice">임시 평가표입니다. 실제 8개 항목과 배점을 확인한 뒤 설정에서 교체하세요.</div>':''}
     <div class="panel eval-progress"><div><strong id="score">${mpeSummary(info,minimum,row.criteria.length)}</strong><span id="progress-label">${info.answered} / ${row.criteria.length} 항목</span></div><progress id="progress" value="${info.answered}" max="${row.criteria.length||1}"></progress>${minimum?`<p>스프레드시트 기준 · ${minimum}개 이상 충족</p>`:''}</div>
     ${row.criteria.map((item,i)=>`<fieldset class="panel criterion" aria-labelledby="criterion-${i}"><h3 class="criterion-title" id="criterion-${i}">${e(item.name)}</h3><div class="criterion-controls">${mpeCriterionControls(item,i,row,scores)}</div></fieldset>`).join('')}
-    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><div class="assessment-heading"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정</h3><strong id="mpe-assessment-total" aria-live="polite">${mpeSummary(info,minimum,row.criteria.length)}</strong></div><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo,linkedAttachments)}</div>`;
+    <div class="panel form-panel"><fieldset class="assessment" aria-labelledby="assessment-title"><h3 class="criterion-title" id="assessment-title">MPE 종합 판정 <span id="mpe-assessment-total" aria-live="polite">${mpeAssessmentSummary(info,minimum,row.criteria.length)}</span></h3><div class="score-options">${['충족','보완 필요'].map(value=>`<label><input type="radio" name="assessment" value="${value}" ${row.assessment===value?'checked':''}><span class="${statusColors[value]}">${value}</span></label>`).join('')}</div></fieldset>${formFields([evaluationDate],row,state)}${interviewerFields(row)}${formFields(details,row,state)}${attachmentFields('mpe',row,store.demo,linkedAttachments)}</div>`;
 }
 function readScores(form,criteria){
   const data=new FormData(form);
@@ -557,7 +558,7 @@ function updateMpeProgress(form,index,clearChoice=false){
   const info=scoreInfo(criteria,scores);
   const summary=mpeSummary(info,evaluation.mpeMinimum,criteria.length);
   form.querySelector('#score').textContent=summary;
-  form.querySelector('#mpe-assessment-total').textContent=summary;
+  form.querySelector('#mpe-assessment-total').textContent=mpeAssessmentSummary(info,evaluation.mpeMinimum,criteria.length);
   form.querySelector('#progress-label').textContent=info.answered+' / '+criteria.length+' 항목';
   form.querySelector('#progress').value=info.answered;
 }
