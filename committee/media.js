@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=679de68187aa';
+import {escape as e} from './forms.js?v=7c7e70db6118';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -70,17 +70,19 @@ export function attachmentFields(table,row,demo,linkedAttachments){
 export function previewAttachmentFiles(input){
   const list=input.closest('.attachments').querySelector('.attachment-pending');
   list.replaceChildren();
-  for(const file of Array.from(input.files).slice(0,Number(input.dataset.attachmentFiles))){
+  const files=Array.from(input.files).slice(0,Number(input.dataset.attachmentFiles));
+  return Promise.all(files.map(async file=>{
     const card=document.createElement('div');
     card.className='attachment-card';
     card.textContent=file.name+' 미리보기 준비 중…';
     list.append(card);
-    attachmentData(file,true).then(data=>{
+    try {
+      const data=await attachmentData(file,true);
       card.innerHTML=attachmentThumbnail({name:file.name,data})+'<span class="attachment-pending-label">저장 전</span>';
-    }).catch(()=>{
+    } catch{
       card.textContent=file.name+' · 첨부할 수 없는 파일입니다.';
-    });
-  }
+    }
+  }));
 }
 export function openAttachmentViewer(trigger){
   const image=trigger.querySelector('img');

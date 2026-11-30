@@ -1,7 +1,7 @@
-import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=679de68187aa';
-import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=679de68187aa';
-import {openStore} from './storage.js?v=679de68187aa';
-import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=679de68187aa';
+import {chapterRoster,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=7c7e70db6118';
+import {escape as e,fields,formFields,readFields,scheduleFields} from './forms.js?v=7c7e70db6118';
+import {openStore} from './storage.js?v=7c7e70db6118';
+import {attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=7c7e70db6118';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -43,6 +43,41 @@ function notify(message){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>toast.textContent='',4000);
 }
+const busyOperations=new Map();
+let busyTimer,busyDialog;
+function updateBusyDialog(){
+  const message=[...busyOperations.values()].at(-1);
+  if(busyDialog) busyDialog.querySelector('p').textContent=message;
+}
+function beginBusy(message){
+  const operation=Symbol();
+  busyOperations.set(operation,message);
+  if(busyOperations.size===1){
+    busyTimer=setTimeout(()=>{
+      busyDialog=document.createElement('dialog');
+      busyDialog.className='busy-dialog';
+      busyDialog.setAttribute('aria-labelledby','busy-message');
+      busyDialog.innerHTML='<span class="busy-spinner" aria-hidden="true"></span><p id="busy-message" role="status"></p>';
+      busyDialog.addEventListener('cancel',event=>event.preventDefault());
+      updateBusyDialog();
+      document.body.append(busyDialog);
+      busyDialog.showModal();
+    },180);
+  } else updateBusyDialog();
+  return ()=>{
+    busyOperations.delete(operation);
+    if(busyOperations.size){updateBusyDialog();return;}
+    clearTimeout(busyTimer);
+    busyDialog?.close();
+    busyDialog?.remove();
+    busyDialog=null;
+  };
+}
+async function withBusy(message,work){
+  const finish=beginBusy(message);
+  try {return await work();}
+  finally {finish();}
+}
 function clearReport(){
   reportRevision++;
   if(reportUrl) URL.revokeObjectURL(reportUrl);
@@ -61,7 +96,7 @@ function modal(title,body,onSubmit,submit='저장'){
     const form=event.currentTarget;
     const button=form.querySelector('[type=submit]');
     button.disabled=true;
-    try {await onSubmit(form);if(form.isConnected) closeDialog();}
+    try {await withBusy(submit==='저장'?'저장 중…':'실행 중…',()=>onSubmit(form));if(form.isConnected) closeDialog();}
     catch(error){form.querySelector('.form-error').textContent=error.message;button.disabled=false;}
   };
   dialog.showModal();
@@ -70,7 +105,7 @@ function modal(title,body,onSubmit,submit='저장'){
   if(period) period.querySelector('[name=endDate]').min=period.querySelector('[name=date]').value;
 }
 async function save(changes,{refresh=true}={}){
-  state=await store.save(changes);
+  state=await withBusy('저장 중…',()=>store.save(changes));
   if(refresh) render();
   notify('저장했습니다.');
 }
@@ -557,6 +592,7 @@ async function saveMpeImages(form,removeTable,removeId){
   const finish=setMpeSaving(form);
   if(!finish) return;
   message.textContent=removeId?'파일 삭제 중…':'파일 저장 중…';
+  const finishBusy=beginBusy(message.textContent);
   try {
     const changes=[];
     if(removeId){
@@ -578,6 +614,7 @@ async function saveMpeImages(form,removeTable,removeId){
     message.textContent=error.message;
   } finally {
     gallery.disabled=false;
+    finishBusy();
     finish();
   }
 }
@@ -758,7 +795,7 @@ async function updateReport(date){
   image.hidden=true;
   image.removeAttribute('src');
   const report=attendanceReport(state,date);
-  const blob=await reportPng(report);
+  const blob=await withBusy('보고서 만드는 중…',()=>reportPng(report));
   if(revision!==reportRevision||!dialog.open) return;
   reportFile=new File([blob],`midas-attendance-${date}.png`,{type:'image/png'});
   reportUrl=URL.createObjectURL(reportFile);
@@ -832,7 +869,7 @@ async function openBallot(id){
     if(!selected){notify('승인 또는 거절을 선택하세요.');return;}
     button.disabled=true;
     try {
-      const result=await store.ballot(id,selected.value);
+      const result=await withBusy('투표 저장 중…',()=>store.ballot(id,selected.value));
       if(panel.isConnected&&dialog.open) draw(result);
       notify('내 투표를 제출했습니다.');
     } catch(error){
@@ -841,7 +878,7 @@ async function openBallot(id){
     }
   });
   try {
-    const result=await store.ballot(id);
+    const result=await withBusy('투표 불러오는 중…',()=>store.ballot(id));
     if(panel.isConnected&&dialog.open) draw(result);
   } catch(error){
     if(panel.isConnected&&dialog.open) panel.textContent=error.message;
@@ -950,8 +987,8 @@ async function action(value){
     const row=state.audit.find(item=>item.id===a);
     return modal('변경 내용',`<p>${e(labelOf(row.table))} · ${e(row.actor)} · ${e(new Date(row.date).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))}</p><details><summary>수정 전</summary><pre>${e(JSON.stringify(row.before,null,2))}</pre></details><details open><summary>수정 후</summary><pre>${e(JSON.stringify(row.after,null,2))}</pre></details>`);
   }
-  if(type==='login') return store.login();
-  if(type==='logout') return store.logout();
+  if(type==='login') return withBusy('로그인하는 중…',()=>store.login());
+  if(type==='logout') return withBusy('로그아웃하는 중…',()=>store.logout());
   if(type==='install'){
     if(!promptInstall) return modal('홈 화면에 설치','<p>iPhone Safari에서는 공유 메뉴의 <strong>홈 화면에 추가</strong>를 선택하세요. Android Chrome에서는 메뉴의 <strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong>를 선택하세요.</p>');
     await promptInstall.prompt();promptInstall=null;return;
@@ -960,7 +997,7 @@ async function action(value){
   if(['criteria','preferences','menu'].includes(type)) return settingsModal(type);
   if(type==='roles'){
     if(store.demo) return modal('위원 권한','<p>가상 작업 공간입니다. 공동 사용 환경에서는 승인된 Google 계정에 관리자 또는 위원 역할을 설정합니다.</p>');
-    const rows=await store.roles();
+    const rows=await withBusy('위원 권한 불러오는 중…',()=>store.roles());
     return modal('위원 권한',rows.map(row=>`<label class="field"><span>${e(row.email)}</span><select name="role-${e(row.user_id)}" ${row.user_id===store.userId?'disabled':''}>${['admin','member','revoked'].map(role=>`<option ${row.role===role?'selected':''} value="${role}">${{admin:'관리자',member:'위원',revoked:'접근 차단'}[role]}</option>`).join('')}</select></label>`).join(''),async form=>{
       const data=new FormData(form);
       const changes=rows.filter(row=>data.has('role-'+row.user_id)&&data.get('role-'+row.user_id)!==row.role).map(row=>({user_id:row.user_id,role:data.get('role-'+row.user_id)}));
@@ -1048,9 +1085,11 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('change',event=>{
   if(event.target.matches('[data-attachment-files]')){
-    previewAttachmentFiles(event.target);
-    if(event.target.form?.id==='mpe-form'&&event.target.files.length) return saveMpeImages(event.target.form);
-    return;
+    if(event.target.form?.id==='mpe-form'&&event.target.files.length){
+      previewAttachmentFiles(event.target);
+      return saveMpeImages(event.target.form);
+    }
+    return withBusy('파일 미리보기 만드는 중…',()=>previewAttachmentFiles(event.target));
   }
   if(event.target.form?.id==='mpe-form'&&event.target.name==='sample-image'&&event.target.checked){
     return saveMpeImages(event.target.form);
@@ -1117,6 +1156,7 @@ document.addEventListener('submit',async event=>{
   if(!finish) return;
   const gallery=form.querySelector('[data-mpe-attachments]');
   error.textContent='';
+  const finishBusy=beginBusy('저장 중…');
   try {
     const previous=currentRenewal(state,member)?renewal.attachments||[]:undefined;
     const pending=readRenewalAttachments(form,row.attachments,previous,store.demo);
@@ -1138,7 +1178,7 @@ document.addEventListener('submit',async event=>{
     if(form.isConnected) form.innerHTML=renewalMemberFields(member);
   }
   catch(failure){error.textContent=failure.message;}
-  finally {gallery.disabled=false;finish();}
+  finally {gallery.disabled=false;finishBusy();finish();}
 });
 window.addEventListener('hashchange',syncNavigation);
 async function boot(){

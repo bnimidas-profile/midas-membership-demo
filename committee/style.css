@@ -107,3 +107,10 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .attachment-spreadsheet span:last-child{color:var(--red);font-weight:700}
 
 .attachment-card.is-removing .attachment-thumbnail{opacity:.5}
+
+.busy-dialog{width:max-content;min-width:150px;max-width:calc(100% - 32px);padding:19px 24px;text-align:center}
+.busy-dialog::backdrop{background:#20162646}
+.busy-dialog p,.loading p{margin-top:9px;font-size:.9rem;font-weight:700}
+.busy-spinner{display:block;width:26px;height:26px;margin:0 auto;border:3px solid #f4dbe0;border-top-color:var(--red);border-radius:50%;animation:busy-spin .8s linear infinite}
+@keyframes busy-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.busy-spinner{animation:none}}
