@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=49b5eb069d6c';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=49b5eb069d6c';
-import {openStore} from './storage.js?v=49b5eb069d6c';
-import {archivedAttachmentGallery,attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=49b5eb069d6c';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=c3f207fcca2a';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=c3f207fcca2a';
+import {openStore} from './storage.js?v=c3f207fcca2a';
+import {archivedAttachmentGallery,attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=c3f207fcca2a';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -9,6 +9,7 @@ let store,state,meeting,query='',mpeMember='',attendanceMode='meeting',historyMo
 let meetingPinned=false,lastUpcoming,lastMonth,calendarMonth;
 let promptInstall,reportFile,reportUrl,reportRevision=0;
 let toastTimer,mpeSaving=false;
+let refreshingShared=false,lastSharedRefresh=0;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptInstall=event;});
 const admin=()=>store.role==='admin';
 const nameOf=id=>state.members.find(row=>row.id===id)?.name||'';
@@ -18,6 +19,7 @@ function go(id){
   query='';
   if(id==='renewals') renewalFilter='all';
   render();
+  if(id==='renewals'||id==='history') refreshSharedState();
 }
 function syncNavigation(){
   if(!state) return;
@@ -112,6 +114,27 @@ async function save(changes,{refresh=true}={}){
   state=await withBusy('저장 중…',()=>store.save(changes));
   if(refresh) render();
   notify('저장했습니다.');
+}
+function canRefreshSharedState(){
+  return state&&!store.demo&&!document.hidden&&!busyOperations.size&&!mpeSaving&&
+    !document.querySelector('dialog[open],#mpe-form[data-dirty]')&&
+    !document.activeElement?.matches('input,textarea,select');
+}
+async function refreshSharedState(){
+  if(refreshingShared||Date.now()-lastSharedRefresh<1000||!canRefreshSharedState()) return;
+  refreshingShared=true;
+  lastSharedRefresh=Date.now();
+  try {
+    const latest=await store.refresh(canRefreshSharedState);
+    if(!latest) return;
+    state=latest;
+    updateMeetingDate();
+    render();
+  } catch {
+    // Keep the current records visible when the connection is temporarily unavailable.
+  } finally {
+    refreshingShared=false;
+  }
 }
 const upsert=(table,row)=>({table,row});
 function header(){
@@ -1247,6 +1270,7 @@ document.addEventListener('click',event=>{
   });
 });
 document.addEventListener('input',event=>{
+  if(event.target.form?.id==='mpe-form') event.target.form.dataset.dirty='true';
   if(event.target.matches('[data-compact-date]')){
     delete event.target.dataset.selectDate;
     return formatCompactDate(event.target);
@@ -1264,6 +1288,7 @@ document.addEventListener('input',event=>{
   if(targets) targets.innerHTML=renewalGroupList();
 });
 document.addEventListener('change',event=>{
+  if(event.target.form?.id==='mpe-form') event.target.form.dataset.dirty='true';
   if(event.target.matches('[data-attachment-files]')){
     if(event.target.form?.id==='mpe-form'&&event.target.files.length){
       previewAttachmentFiles(event.target);
@@ -1356,12 +1381,18 @@ document.addEventListener('submit',async event=>{
       changes.push(upsert('renewals',updated));
     }
     await save(changes,{refresh:false});
-    if(form.isConnected) form.innerHTML=renewalMemberFields(member);
+    if(form.isConnected){
+      form.innerHTML=renewalMemberFields(member);
+      delete form.dataset.dirty;
+    }
   }
   catch(failure){showSaveError(error,failure);}
   finally {gallery.disabled=false;finishBusy();finish();}
 });
-window.addEventListener('hashchange',syncNavigation);
+window.addEventListener('hashchange',()=>{
+  syncNavigation();
+  if(route()==='history'||route()==='renewals'&&!mpeMember) refreshSharedState();
+});
 async function boot(){
   store=await openStore();
   if(!store.state){
@@ -1370,7 +1401,15 @@ async function boot(){
   }
   state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastMonth=localDate().slice(0,7);syncNavigation();
   setInterval(updateMeetingDate,15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateMeetingDate();});
+  if(!store.demo){
+    lastSharedRefresh=Date.now();
+    window.addEventListener('focus',refreshSharedState);
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) return;
+    updateMeetingDate();
+    refreshSharedState();
+  });
   if(store.demo&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
 boot().catch(error=>{app.textContent='업무 공간을 열 수 없습니다. '+error.message;});

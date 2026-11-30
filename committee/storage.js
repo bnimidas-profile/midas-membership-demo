@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=49b5eb069d6c';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=c3f207fcca2a';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 function localBallot(key,agenda,choice){
@@ -42,7 +42,7 @@ export async function openStore() {
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=49b5eb069d6c');
+  const {createClient}=await import('./supabase-client.js?v=c3f207fcca2a');
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});
@@ -55,8 +55,10 @@ export async function openStore() {
   if(error) return {denied:true,logout};
   let revision=data.revision;
   const rpc=async(name,args)=>{const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;};
-  return {userId:session.user.id,role:data.role,state:data.state,logout,async refresh(){
+  return {userId:session.user.id,role:data.role,state:data.state,logout,async refresh(canApply){
+    const readFromRevision=revision;
     const latest=await rpc('membership_read');
+    if(canApply&&(!canApply()||revision!==readFromRevision||latest.revision===revision&&latest.role===this.role)) return null;
     revision=latest.revision;
     this.role=latest.role;
     return latest.state;
