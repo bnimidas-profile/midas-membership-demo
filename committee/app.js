@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=c3f207fcca2a';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=c3f207fcca2a';
-import {openStore} from './storage.js?v=c3f207fcca2a';
-import {archivedAttachmentGallery,attachmentFields,openAttachmentViewer,previewAttachmentFiles,readAttachments,readRenewalAttachments,reportPng} from './media.js?v=c3f207fcca2a';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=ef0fc8a332e0';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=ef0fc8a332e0';
+import {openStore} from './storage.js?v=ef0fc8a332e0';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=ef0fc8a332e0';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -19,11 +19,12 @@ function go(id){
   query='';
   if(id==='renewals') renewalFilter='all';
   render();
-  if(id==='renewals'||id==='history') refreshSharedState();
+  if(['board','renewals','history'].includes(id)) refreshSharedState();
 }
 function syncNavigation(){
   if(!state) return;
   document.querySelector('#attachment-viewer')?.close();
+  document.querySelector('#board-file-viewer')?.close();
   const list=route()==='renewals'?window.history.state?.renewalList:null;
   const memberId=/^#renewals\/([a-zA-Z0-9_-]+)$/.exec(location.hash)?.[1];
   mpeMember=live(state.members).some(member=>member.id===memberId)?memberId:'';
@@ -164,7 +165,10 @@ function hasMemberBadge(member,key){
 function rowCard(title,sub,action,end='',badges=''){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${e(title)}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
-const urgent=()=>[...live(state.board),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
+const boardDocument='board-document',boardFavorite='board-favorite';
+const isBoardResource=row=>[boardDocument,boardFavorite].includes(row.kind);
+const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
+const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
 const admissionStatus=status=>!status||status==='검토 중'?'진행 중':status;
 const admissionDate=row=>String((row.status==='승인'&&row.approvedOn)||row.date||'');
@@ -193,7 +197,7 @@ function dashboard(){
   const planned=upcomingMeetingDetails(state);
   const date=planned.date;
   const members=live(state.members).filter(row=>row.status==='활동');
-  const board=live(state.board);
+  const board=boardTasks();
   const renewals=renewalGroups(state);
   const renewalCounts=upcomingRenewalBands.map(([key,label])=>[label,renewals[key].length]);
   const metrics=[
@@ -244,7 +248,8 @@ function monthlyRecordSections(records,table){
   return sections.join('')||empty('표시할 기록이 없습니다.');
 }
 function listContent(table){
-  const records=table==='members'?chapterRoster(state):table==='votes'?visibleVotes(state):live(state[table]).filter(row=>table!=='other'||row.kind!=='chapter-schedule');
+  const records=table==='members'?chapterRoster(state):table==='votes'?visibleVotes(state):table==='board'?boardTasks():
+    live(state[table]).filter(row=>table!=='other'||row.kind!=='chapter-schedule');
   const candidates=table==='renewals'&&renewalFilter==='conditional'?records.filter(row=>row.status==='조건부 승인'):records;
   const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,table==='admissions'?admissionStatus(row.status):'',row.type,row.date,table==='admissions'?row.approvedOn:'',row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
   if(table==='meetings'||table==='admissions') return monthlyRecordSections(filtered,table);
@@ -274,6 +279,60 @@ function boardShortcuts(){
     .join('');
   return shortcuts?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}</div>`:'';
 }
+function favoriteAddress(value){
+  try {
+    const url=new URL(value);
+    if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&url.href.length<=2048) return url.href;
+  } catch {}
+  return '';
+}
+function boardResource(kind,id){
+  return live(state.board).find(row=>row.kind===kind&&row.id===id);
+}
+function boardResources(){
+  const rows=[...live(state.board)].reverse();
+  const remove=row=>admin()?btn('삭제','delete:board:'+row.id,'text-button'):'';
+  const documents=rows.filter(row=>row.kind===boardDocument).map(row=>`<article class="board-resource">
+    <div><h3>${e(row.name)}</h3><small>${e(row.fileName)}</small></div>
+    <div class="board-resource-actions">${btn('바로 보기','board-file-preview:'+row.id)}
+      ${btn('다운로드','board-file-download:'+row.id)}${remove(row)}</div></article>`).join('');
+  const favorites=rows.filter(row=>row.kind===boardFavorite).map(row=>{
+    const url=favoriteAddress(row.url);
+    return `<article class="board-resource"><div><h3>${e(row.name)}</h3><small>${e(url||'주소를 확인해 주세요.')}</small></div>
+      <div class="board-resource-actions">${url?`<a class="secondary" href="${e(url)}" target="_blank" rel="noopener noreferrer">바로가기</a>
+      ${btn('복사하기','board-link-copy:'+row.id)}`:''}${btn('수정','board-link-edit:'+row.id,'text-button')}${remove(row)}</div></article>`;
+  }).join('');
+  return section('자료 보관함',documents||empty(store.demo?'파일 등록은 위원 전용 운영판에서 할 수 있습니다.':'등록된 자료가 없습니다.'),
+    store.demo?'':btn('＋ 파일 추가','board-file-add','primary'))+
+    section('즐겨찾는 주소',favorites||empty('등록된 주소가 없습니다.'),btn('＋ 주소 추가','board-link-edit','primary'));
+}
+function editBoardFavorite(id){
+  const existing=boardResource(boardFavorite,id);
+  if(id&&!existing) return;
+  modal(existing?'즐겨찾는 주소 수정':'즐겨찾는 주소 추가',`
+    <label class="field">제목<input name="name" value="${e(existing?.name)}" required maxlength="120"></label>
+    <label class="field">주소<input name="url" type="url" value="${e(existing?.url)}" required maxlength="2048"
+      inputmode="url" placeholder="https://"></label>`,async form=>{
+    const name=form.elements.name.value.trim();
+    const url=favoriteAddress(form.elements.url.value.trim());
+    if(!name||!url) throw Error('제목과 올바른 웹 주소를 입력하세요.');
+    await save([upsert('board',{...existing,id:existing?.id||crypto.randomUUID(),kind:boardFavorite,name,url})]);
+  });
+  if(existing) Object.assign(dialog.querySelector('form').dataset,{recordTable:'board',recordId:existing.id});
+}
+function addBoardFile(){
+  if(store.demo) return;
+  modal('자료 보관함에 파일 추가',`
+    <label class="field">제목<input name="name" required maxlength="120"></label>
+    <label class="field">파일<input name="file" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
+    <p class="muted">PDF, JPG, PNG, WEBP · 파일 하나당 최대 5MB</p>`,async form=>{
+    const title=form.elements.name.value.trim();
+    if(!title) throw Error('제목을 입력하세요.');
+    state=await store.saveBoardFile(title,await readBoardFile(form.elements.file.files[0]));
+    render();
+    notify('자료를 저장했습니다.');
+  });
+}
 function renewalGroupList(){
   const groups=renewalGroups(state);
   return [...upcomingRenewalBands.map(([key,label])=>[key,'갱신 '+label]),['current','이번 달 갱신'],['expired','갱신일 경과']]
@@ -294,7 +353,7 @@ function generic(table){
     .map(([filter,label])=>btn(label,'renewal-filter:'+filter,renewalFilter===filter?'selected':'secondary')).join('')}</div>`:'';
   const records=`<div class="toolbar">${search(allMembers?'멤버 이름 검색':'이름 또는 기록 검색')}${create}</div><div id="results">${allMembers?renewalMemberList():listContent(table)}</div>`;
   return heading(table==='admissions'?admissionsTitle:labelOf(table))+tabs+targets+
-    (table==='board'?boardShortcuts()+section('일반 업무',records):renewals&&!allMembers?section('갱신 기록',records):records);
+    (table==='board'?boardShortcuts()+boardResources()+section('일반 업무',records):renewals&&!allMembers?section('갱신 기록',records):records);
 }
 function resizeAgenda(input){
   input.style.height='auto';
@@ -409,6 +468,8 @@ function updateMemberExpiry(form){
 function edit(table,id='',defaults={}){
   if(!Object.hasOwn(fields,table)||table==='mpe'||!admin()&&table==='settings') return;
   const existing=state[table].find(row=>row.id===id);
+  if(table==='board'&&existing?.kind===boardFavorite) return editBoardFavorite(id);
+  if(table==='board'&&existing?.kind===boardDocument) return;
   if(table==='members'&&!admin()){if(existing) modal(e(existing.name),`<p>${e(existing.company)} · ${e(existing.specialty)}</p><p>경청표 번호 ${e(chapterRoster(state).find(member=>member.id===id)?.displayNumber||'미등록')} · 챕터 직무 ${e(existing.chapterRole||'미등록')} · 갱신월 ${e(existing.renewalMonth||'미등록')}</p><p>갱신 만료일 ${e(renewalSchedule(existing).expiry||'미등록')}</p>`);return;}
   const row=existing||{id:crypto.randomUUID(),date:['visits','admissions'].includes(table)?localDate():meeting,applied:localDate(),...defaults};
   const schedule=table==='members'?renewalSchedule(row):null;
@@ -804,7 +865,12 @@ const auditDate=date=>new Date(date).toLocaleString('ko-KR',{timeZone:'Asia/Seou
 const auditTitle=entry=>entry.after?.name||entry.before?.name||
   nameOf(entry.after?.member||entry.before?.member)||entry.after?.email||entry.before?.email||entry.recordLabel||
   entry.recordId||labelOf(entry.table);
-const auditSubtitle=entry=>[labelOf(entry.table),auditDate(entry.date),entry.actor].join(' · ');
+const auditSubtitle=entry=>{
+  const kind=(entry.after||entry.before)?.kind;
+  const label=entry.table==='board'&&kind===boardDocument?'자료 보관함':
+    entry.table==='board'&&kind===boardFavorite?'즐겨찾는 주소':labelOf(entry.table);
+  return [label,auditDate(entry.date),entry.actor].join(' · ');
+};
 function auditValue(value,key,entry){
   if(value==null||value==='') return '—';
   if(Array.isArray(value)){
@@ -1060,11 +1126,35 @@ async function action(value){
   const [type,a,b]=value.split(':');
   if(type==='go'){if(state) return go(a);return;}
   if(!state && !['login','logout'].includes(type)) return;
+  if(type==='board-file-add') return addBoardFile();
+  if(type==='board-link-edit') return editBoardFavorite(a);
+  if(type==='board-file-preview'||type==='board-file-download'){
+    const row=boardResource(boardDocument,a);
+    if(!row||!store.boardFile) return;
+    const file=await withBusy('파일을 불러오는 중…',()=>store.boardFile(row.id));
+    if(type==='board-file-download') return downloadBoardFile(file);
+    if(route()==='board') return previewBoardFile(row.name,file);
+    return;
+  }
+  if(type==='board-link-copy'){
+    const url=favoriteAddress(boardResource(boardFavorite,a)?.url);
+    if(!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      notify('주소를 복사했습니다.');
+    } catch {
+      modal('주소 복사',`<label class="field">주소<input readonly name="copyUrl" value="${e(url)}"></label>`);
+      const input=dialog.querySelector('[name=copyUrl]');
+      input.focus();
+      input.select();
+    }
+    return;
+  }
   if(type==='close') return closeDialog();
   if(type==='reload-record'){
     const hasDraft=dialog.open?Boolean(dialog.querySelector('[type=submit]')):Boolean(document.querySelector('#mpe-form'));
     if(hasDraft&&!window.confirm('최신 기록으로 바꾸면 이 화면에서 저장하지 않은 입력이 사라집니다. 계속하시겠습니까?')) return;
-    const {recordTable,recordId}=dialog.querySelector('form')?.dataset||{};
+    const {recordTable,recordId}=(dialog.open?dialog.querySelector('form')?.dataset:null)||{};
     state=await withBusy('최신 기록을 불러오는 중…',()=>store.refresh());
     closeDialog();
     render();
@@ -1391,7 +1481,7 @@ document.addEventListener('submit',async event=>{
 });
 window.addEventListener('hashchange',()=>{
   syncNavigation();
-  if(route()==='history'||route()==='renewals'&&!mpeMember) refreshSharedState();
+  if(['board','history','renewals'].includes(route())&&!mpeMember) refreshSharedState();
 });
 async function boot(){
   store=await openStore();

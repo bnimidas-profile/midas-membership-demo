@@ -123,3 +123,17 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .audit-value{margin-top:.25rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .audit-files{margin-top:1rem}
 .archived-files-content h3{margin-top:.85rem}
+
+.board-resource{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px;margin-bottom:8px;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}
+.board-resource>div:first-child{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.board-resource h3{margin:0 0 3px;font-size:1rem}
+.board-resource small{color:var(--muted)}
+.board-resource-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.board-resource-actions a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none}
+#board-file-viewer{width:min(100% - 22px,850px)}
+#board-file-viewer .dialog-body{background:var(--bg)}
+#board-file-viewer .dialog-head h2{min-width:0;overflow-wrap:anywhere}
+.board-preview-image,.board-pdf-page canvas{display:block;max-width:100%;height:auto;margin:auto}
+.board-pdf-page canvas[hidden]{display:none}
+.board-pdf-controls:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.board-file-status:not(:empty){margin:6px 0}

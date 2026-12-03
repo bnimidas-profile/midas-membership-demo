@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=c3f207fcca2a';
+import {escape as e} from './forms.js?v=ef0fc8a332e0';
 
 const maxImageLength=300000;
 const maxAttachments=10;
@@ -269,4 +269,113 @@ export async function reportPng({title,date,total,rows,guests}){
     drawGrid(guestsGrid);
   }
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('보고서 이미지를 만들 수 없습니다.')),'image/png'));
+}
+
+const boardFileTypes={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
+const boardFileLimit=5_000_000;
+const boardFileType=name=>boardFileTypes[name.split('.').at(-1)?.toLowerCase()];
+
+export async function readBoardFile(file){
+  if(!file||!boardFileType(file.name)) throw Error('PDF, JPG, PNG, WEBP 파일을 선택하세요.');
+  if(file.size===0||file.size>boardFileLimit) throw Error('비어 있지 않은 5MB 이하 파일을 선택하세요.');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve({name:file.name,base64:reader.result.split(',')[1]});
+    reader.onerror=()=>reject(Error('파일을 읽을 수 없습니다.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function boardFileBytes(file){
+  if(!file||file.type!==boardFileType(file.name)||!file.type) throw Error('파일 형식을 확인할 수 없습니다.');
+  return Uint8Array.from(atob(file.base64),character=>character.charCodeAt(0));
+}
+
+function boardFileUrl(file,bytes=boardFileBytes(file)){
+  return URL.createObjectURL(new Blob([bytes],{type:file.type}));
+}
+
+export function downloadBoardFile(file){
+  const url=boardFileUrl(file);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=file.name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+async function showBoardPdf(viewer,bytes){
+  const assets=new URL('./pdf/',import.meta.url);
+  const version=new URL(import.meta.url).search;
+  const {getDocument,GlobalWorkerOptions,AnnotationMode}=await import(assets.href+'pdf.min.js'+version);
+  if(!viewer.open) return;
+  GlobalWorkerOptions.workerSrc=assets.href+'pdf.worker.min.js'+version;
+  const request=getDocument({data:bytes,cMapUrl:assets.href+'cmaps/',
+    standardFontDataUrl:assets.href+'standard_fonts/',wasmUrl:assets.href+'wasm/',iccUrl:assets.href+'iccs/',
+    maxImageSize:16_000_000});
+  viewer.addEventListener('close',()=>request.destroy().catch(()=>{}),{once:true});
+  const pdf=await request.promise;
+  if(!viewer.open) return;
+  const controls=viewer.querySelector('.board-pdf-controls');
+  const previous=controls.querySelector('[data-pdf-prev]');
+  const next=controls.querySelector('[data-pdf-next]');
+  const progress=controls.querySelector('output');
+  const pageHost=viewer.querySelector('.board-pdf-page');
+  const message=viewer.querySelector('.board-file-status');
+  const canvas=pageHost.querySelector('canvas');
+  let pageNumber=1;
+  async function draw(number){
+    previous.disabled=next.disabled=true;
+    message.textContent='페이지를 불러오는 중…';
+    try {
+      const page=await pdf.getPage(number);
+      const size=page.getViewport({scale:1});
+      const scale=Math.min(pageHost.clientWidth/size.width,1.5);
+      const resolution=Math.min(devicePixelRatio||1,2,3600/(Math.max(size.width,size.height)*scale));
+      const viewport=page.getViewport({scale:scale*resolution});
+      canvas.width=Math.ceil(viewport.width);
+      canvas.height=Math.ceil(viewport.height);
+      canvas.style.width=Math.floor(viewport.width/resolution)+'px';
+      await page.render({canvas,viewport,annotationMode:AnnotationMode.DISABLE}).promise;
+      pageNumber=number;
+      progress.textContent=pageNumber+' / '+pdf.numPages;
+      message.textContent='';
+      canvas.hidden=false;
+    } catch {
+      if(viewer.open) message.textContent='페이지를 표시할 수 없습니다. 다운로드해서 열어 주세요.';
+    } finally {
+      previous.disabled=pageNumber===1;
+      next.disabled=pageNumber===pdf.numPages;
+    }
+  }
+  controls.hidden=pdf.numPages<=1;
+  previous.addEventListener('click',()=>draw(pageNumber-1));
+  next.addEventListener('click',()=>draw(pageNumber+1));
+  await draw(1);
+}
+
+export function previewBoardFile(title,file){
+  const bytes=boardFileBytes(file);
+  const url=boardFileUrl(file,bytes);
+  const pdf=file.type==='application/pdf';
+  const viewer=document.createElement('dialog');
+  viewer.id='board-file-viewer';
+  viewer.setAttribute('aria-labelledby','board-file-title');
+  viewer.innerHTML=`<form method="dialog">
+    <div class="dialog-head"><h2 id="board-file-title">${e(title)}</h2><button class="icon-button" aria-label="미리보기 닫기">×</button></div>
+    <div class="dialog-body">${pdf?`<div class="board-pdf-controls" hidden>
+      <button class="secondary" type="button" data-pdf-prev disabled>이전 페이지</button>
+      <output aria-live="polite"></output>
+      <button class="secondary" type="button" data-pdf-next disabled>다음 페이지</button>
+    </div><p class="board-file-status" role="status">PDF를 불러오는 중…</p>
+    <div class="board-pdf-page"><canvas aria-label="PDF 페이지" hidden></canvas></div>`:
+    `<img class="board-preview-image" src="${e(url)}" alt="${e(file.name)}">`}</div>
+    <footer><a class="primary attachment-download" href="${e(url)}" download="${e(file.name)}">다운로드</a><button class="secondary">닫기</button></footer>
+  </form>`;
+  document.body.append(viewer);
+  viewer.addEventListener('close',()=>{viewer.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);},{once:true});
+  viewer.showModal();
+  if(pdf) showBoardPdf(viewer,bytes).catch(()=>{
+    if(viewer.open) viewer.querySelector('.board-file-status').textContent='PDF를 표시할 수 없습니다. 다운로드해서 열어 주세요.';
+  });
 }

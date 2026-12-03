@@ -1,6 +1,7 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=c3f207fcca2a';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=ef0fc8a332e0';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
+const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
 function localBallot(key,agenda,choice){
   if(!agenda) throw Error('투표 안건을 찾을 수 없습니다.');
   const ballots=JSON.parse(localStorage.getItem(key)||'[]');
@@ -42,7 +43,7 @@ export async function openStore() {
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=c3f207fcca2a');
+  const {createClient}=await import('./supabase-client.js?v=ef0fc8a332e0');
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});
@@ -54,7 +55,18 @@ export async function openStore() {
   const {data,error}=await client.rpc('membership_read');
   if(error) return {denied:true,logout};
   let revision=data.revision;
-  const rpc=async(name,args)=>{const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;};
+  const rpc=async(name,args)=>{
+    const {data,error}=await client.rpc(name,args);
+    if(error?.code==='40001') throw conflict();
+    if(error?.code==='PGRST202'&&['membership_add_board_file','membership_board_file'].includes(name)) throw boardFilesUnavailable();
+    if(error) throw Error(error.message);
+    return data;
+  };
+  const write=async(name,values)=>{
+    const saved=await rpc(name,{expected_revision:revision,...values});
+    revision=saved.revision;
+    return saved.state;
+  };
   return {userId:session.user.id,role:data.role,state:data.state,logout,async refresh(canApply){
     const readFromRevision=revision;
     const latest=await rpc('membership_read');
@@ -73,10 +85,8 @@ export async function openStore() {
   },roles:()=>rpc('membership_roles'),setRoles:changes=>rpc('membership_set_roles',{changes}),
   pendingMembers:()=>rpc('membership_pending_members'),
   preapprove:(email,allow)=>rpc('membership_preapprove',{member_email:email,allow_access:allow}),
-  auditFiles:id=>rpc('membership_audit_files',{event_id:id}),async save(changes){
-    const {data,error}=await client.rpc('membership_write',{expected_revision:revision,changes});
-    if(error) throw error.code==='40001'?conflict():Error(error.message);
-    revision=data.revision;
-    return data.state;
-  }};
+  auditFiles:id=>rpc('membership_audit_files',{event_id:id}),
+  boardFile:id=>rpc('membership_board_file',{file_id:id}),
+  saveBoardFile:(title,file)=>write('membership_add_board_file',{title,file_name:file.name,file_base64:file.base64}),
+  save:changes=>write('membership_write',{changes})};
 }
