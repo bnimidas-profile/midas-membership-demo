@@ -39,6 +39,11 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .member-row .list-row>span:first-child{min-width:0}
 .member-row .row-end{flex:none;flex-wrap:nowrap;gap:5px}
 .member-row .row-end .pill{padding:3px 6px}
+.member-traffic{text-decoration:underline 3px var(--traffic-color);text-underline-offset:4px;text-decoration-skip-ink:none}
+.traffic-green{--traffic-color:#198754}
+.traffic-amber{--traffic-color:#be8109}
+.traffic-red{--traffic-color:#c32947}
+.traffic-gray{--traffic-color:#737783}
 .badge-settings{flex:none;margin-right:8px;padding:0 8px;border:0;border-radius:8px;background:#fff0f3;color:var(--red);font-size:.72rem;font-weight:750;white-space:nowrap}
 .member-badge{display:inline-block;padding:2px 6px;border-radius:99px;border:1px solid var(--badge-border);background:var(--badge-bg);color:var(--badge-ink);font-size:.68rem;font-weight:750;line-height:1.35;white-space:nowrap}
 .badge-gold{--badge-bg:#f6e4b4;--badge-border:#d2ae61;--badge-ink:#674515}

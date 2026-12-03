@@ -87,6 +87,42 @@ export function chapterRoster(state){
     return isWithdrawn(member.status)?[]:[{...member,displayNumber}];
   });
 }
+export function trafficArchive(board){
+  const rows=live(board);
+  const settings=rows.find(row=>row.id==='midas-traffic-light'&&row.kind==='traffic-light-report')?.snapshot;
+  const months=Object.fromEntries(rows.filter(row=>row.kind==='traffic-light-month').map(row=>[row.month,row.report]));
+  const reports={...settings?.reports,...months};
+  return {
+    snapshot:Object.keys(reports).length?{...settings,reports}:undefined,
+    archived:new Set(Object.keys(months)),
+    legacy:Boolean(settings?.reports),
+  };
+}
+const trafficName=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+export function trafficMemberColors(board,members){
+  const reports=trafficArchive(board).snapshot?.reports||{};
+  const latestMonth=Object.keys(reports)
+    .filter(month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)&&Array.isArray(reports[month]?.rows)&&reports[month].rows.length)
+    .sort().at(-1);
+  const scores=new Map();
+  for(const row of reports[latestMonth]?.rows||[]){
+    const name=trafficName(row?.name);
+    if(name) scores.set(name,scores.has(name)?null:row.total);
+  }
+  const nameCounts=new Map();
+  for(const member of members){
+    const name=trafficName(member.name);
+    nameCounts.set(name,(nameCounts.get(name)||0)+1);
+  }
+  const colors=new Map();
+  for(const member of members){
+    const name=trafficName(member.name);
+    const score=scores.get(name);
+    if(!name||nameCounts.get(name)!==1||!Number.isFinite(score)||score<0||score>100) continue;
+    colors.set(member.id,score>=70?'green':score>=50?'amber':score>=30?'red':'gray');
+  }
+  return colors;
+}
 export function chapterSchedule(state){
   return live(state.other).filter(row=>row.kind==='chapter-schedule')
     .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time,'en'));

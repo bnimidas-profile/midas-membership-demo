@@ -1,4 +1,5 @@
-import { openStore } from "./storage.js?v=e807b8abc278";
+import { openStore } from "./storage.js?v=4999a23beb5d";
+import { trafficArchive } from "./model.js?v=4999a23beb5d";
 
 const recordId = "midas-traffic-light";
 const recordKind = "traffic-light-report";
@@ -7,21 +8,6 @@ const access = document.querySelector("#traffic-access");
 const save = document.querySelector("#saveShared");
 const traffic = window.midasTraffic;
 
-function archiveFrom(board) {
-  const settings = board.find(
-    (row) => row.id === recordId && row.kind === recordKind && !row.deleted,
-  )?.snapshot;
-  const months = Object.fromEntries(
-    board.filter((row) => row.kind === monthKind && !row.deleted)
-      .map((row) => [row.month, row.report]),
-  );
-  const reports = { ...settings?.reports, ...months };
-  return {
-    snapshot: Object.keys(reports).length ? { ...settings, reports } : undefined,
-    archived: new Set(Object.keys(months)),
-    legacy: Boolean(settings?.reports),
-  };
-}
 const settingsFrom = ({ selected, order, excluded }) => ({ selected, order, excluded });
 function archiveChanges(archive, snapshot) {
   const changes = Object.entries(snapshot.reports)
@@ -50,7 +36,7 @@ async function start() {
     return;
   }
   const canEdit = store.role === "admin";
-  const archive = archiveFrom(store.state.board);
+  const archive = trafficArchive(store.state.board);
   traffic.open(archive.snapshot, canEdit);
   access.hidden = true;
   if (!canEdit) {
