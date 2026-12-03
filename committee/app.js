@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=ef0fc8a332e0';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=ef0fc8a332e0';
-import {openStore} from './storage.js?v=ef0fc8a332e0';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=ef0fc8a332e0';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=4b82536caf58';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=4b82536caf58';
+import {openStore} from './storage.js?v=4b82536caf58';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=4b82536caf58';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -166,7 +166,7 @@ function rowCard(title,sub,action,end='',badges=''){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${e(title)}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const boardDocument='board-document',boardFavorite='board-favorite';
-const isBoardResource=row=>[boardDocument,boardFavorite].includes(row.kind);
+const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report'].includes(row.kind);
 const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
 const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
@@ -277,7 +277,8 @@ function boardShortcuts(){
     .filter(([id])=>canOpen(id))
     .map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile'))
     .join('');
-  return shortcuts?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}</div>`:'';
+  const calculator=!store.demo?`<a class="menu-tile" href="traffic.html">${icon('▦')}트래픽라이트 계산기</a>`:'';
+  return shortcuts||calculator?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}${calculator}</div>`:'';
 }
 function favoriteAddress(value){
   try {
@@ -868,7 +869,8 @@ const auditTitle=entry=>entry.after?.name||entry.before?.name||
 const auditSubtitle=entry=>{
   const kind=(entry.after||entry.before)?.kind;
   const label=entry.table==='board'&&kind===boardDocument?'자료 보관함':
-    entry.table==='board'&&kind===boardFavorite?'즐겨찾는 주소':labelOf(entry.table);
+    entry.table==='board'&&kind===boardFavorite?'즐겨찾는 주소':
+    entry.table==='board'&&kind==='traffic-light-report'?'트래픽라이트 계산기':labelOf(entry.table);
   return [label,auditDate(entry.date),entry.actor].join(' · ');
 };
 function auditValue(value,key,entry){

@@ -1,0 +1,527 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+let data = { reports: {}, selected: "", order: [], excluded: [] };
+const labels = [
+  "출석",
+  "리퍼럴",
+  "감사장",
+  "비지터",
+  "1-2-1",
+  "교육 CEU",
+  "스폰서",
+];
+const max = [10, 25, 5, 25, 20, 10, 5];
+const fields = [
+  "Attendance Score",
+  "Referrals Given Score",
+  "TYFCB Score",
+  "Visitor Score",
+  "121 Score",
+  "CEU Score",
+  "Sponsor Score",
+];
+const eng = [
+  "Attendance",
+  "Referrals",
+  "TYFCB",
+  "Visitors",
+  "1-2-1",
+  "CEU",
+  "Sponsors",
+];
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const month = (s, d = 0) => {
+  let [y, m] = s.split("-").map(Number);
+  let t = new Date(Date.UTC(y, m - 1 + d, 1));
+  return t.toISOString().slice(0, 7);
+};
+const fmt = (s) => s.replace("-", "년 ") + "월";
+const cls = (n) =>
+  n >= 70 ? "green" : n >= 50 ? "yellow" : n >= 30 ? "red" : "black";
+const signed = (n) => (n > 0 ? "+" + n : String(n));
+const mean = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
+const status = (s, b = false) => {
+  $("status").textContent = s;
+  $("status").className = "status" + (b ? " error" : "");
+};
+function render() {
+  const report = document.querySelector(".report");
+  report.hidden = !data.selected;
+  for (const id of ["history", "sort", "save", "print"])
+    $(id).disabled = !data.selected;
+  if (!data.selected) return;
+  let r = data.reports[data.selected],
+    prev = data.reports[month(data.selected, -1)],
+    old = new Map((prev?.rows || []).map((x) => [x.name, x]));
+  let showReasons = !r.hideReasons;
+  $("cols").innerHTML = showReasons
+    ? '<col style="width:4%"><col style="width:7%"><col span="7" style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:6%"><col style="width:20%">'
+    : '<col style="width:5%"><col style="width:12%"><col span="7" style="width:8%"><col span="3" style="width:9%">';
+  let rows = [...r.rows],
+    order = new Map(data.order.map((n, i) => [n, i]));
+  let mode = $("sort").value;
+  if (mode === "order")
+    rows.sort(
+      (a, b) =>
+        (order.get(a.name) ?? 9999) - (order.get(b.name) ?? 9999) ||
+        a.rank - b.rank,
+    );
+  if (mode === "rank") rows.sort((a, b) => a.rank - b.rank);
+  if (mode === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  $("history").innerHTML = Object.keys(data.reports)
+    .sort()
+    .reverse()
+    .map(
+      (k) =>
+        `<option value="${esc(k)}" ${k === data.selected ? "selected" : ""}>${fmt(k)} 배포</option>`,
+    )
+    .join("");
+  $("title").textContent = `${fmt(data.selected)} 트래픽라이트 변동표`;
+  $("meta").innerHTML =
+    `본사 자료: ${fmt(r.sourceMonth)}<br>배점 기준: 본사 7개 항목 · 100점`;
+  let counts = { green: 0, yellow: 0, red: 0, black: 0 };
+  rows.forEach((x) => counts[cls(x.total)]++);
+  $("metrics").innerHTML = [
+    ["전체 멤버", rows.length + "명", ""],
+    ["챕터 평균", mean(rows.map((x) => x.total)) + "점", ""],
+    ["그린", counts.green + "명", "green"],
+    ["엠버", counts.yellow + "명", "yellow"],
+    ["레드", counts.red + "명", "red"],
+    ["그레이", counts.black + "명", "black"],
+  ]
+    .map(
+      ([a, b, c]) =>
+        `<div class="metric ${c}"><span>${a}</span><b>${b}</b></div>`,
+    )
+    .join("");
+  $("thead").innerHTML =
+    "<tr><th>연번</th><th>성명</th>" +
+    labels
+      .map((x, i) => `<th>${x}<small>${eng[i]} · ${max[i]}점</small></th>`)
+      .join("") +
+    "<th>당월<small>100점</small></th><th>전월<small>동일 기준</small></th><th>변동폭</th>" +
+    (showReasons ? "<th>변동 사유</th>" : "") +
+    "</tr>";
+  $("tbody").innerHTML = rows
+    .map((x, i) => {
+      let o = old.get(x.name),
+        diff = o ? x.total - o.total : null,
+        reason = o
+          ? labels
+              .map((k, j) =>
+                x.scores[j] !== o.scores[j]
+                  ? k + " " + signed(x.scores[j] - o.scores[j])
+                  : "",
+              )
+              .filter(Boolean)
+              .join(", ") || "변동 없음"
+          : prev
+            ? "전월 자료 없음"
+            : "비교 자료 없음";
+      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
+    })
+    .join("");
+  let paired = rows.filter((x) => old.has(x.name));
+  $("tfoot").innerHTML =
+    `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => `<td>${mean(rows.map((x) => x.scores[i]))}</td>`).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
+  let added = prev
+      ? rows.filter((x) => !old.has(x.name)).map((x) => x.name)
+      : [],
+    removed = prev
+      ? prev.rows
+          .filter((x) => !rows.some((y) => y.name === x.name))
+          .map((x) => x.name)
+      : [];
+  $("foot").innerHTML =
+    `<p>자료 출처: ${esc(r.source)} · 총점 및 항목별 점수 원본 반영 (합계 검증 완료)</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
+}
+// Minimal self-contained OOXML ZIP reader. No external scripts or uploads.
+async function unzip(buf) {
+  let u = new Uint8Array(buf),
+    v = new DataView(buf),
+    end = -1;
+  for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--)
+    if (v.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  if (end < 0) throw Error("유효한 XLSX ZIP 파일이 아닙니다.");
+  let n = v.getUint16(end + 10, true),
+    p = v.getUint32(end + 16, true),
+    out = new Map(),
+    dec = new TextDecoder();
+  for (let i = 0; i < n; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw Error("엑셀 ZIP 구조 오류");
+    let method = v.getUint16(p + 10, true),
+      size = v.getUint32(p + 20, true),
+      nl = v.getUint16(p + 28, true),
+      el = v.getUint16(p + 30, true),
+      cl = v.getUint16(p + 32, true),
+      off = v.getUint32(p + 42, true),
+      name = dec.decode(u.slice(p + 46, p + 46 + nl));
+    p += 46 + nl + el + cl;
+    if (!name.endsWith(".xml") && !name.endsWith(".rels")) continue;
+    let start =
+        off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true),
+      b = u.slice(start, start + size);
+    if (method === 8) {
+      if (typeof DecompressionStream === "undefined")
+        throw Error("최신 Edge 또는 Chrome으로 열어주세요.");
+      b = new Uint8Array(
+        await new Response(
+          new Blob([b])
+            .stream()
+            .pipeThrough(new DecompressionStream("deflate-raw")),
+        ).arrayBuffer(),
+      );
+    } else if (method !== 0) throw Error("지원하지 않는 압축 방식입니다.");
+    out.set(name, dec.decode(b));
+  }
+  return out;
+}
+function xml(s) {
+  if (!s) throw Error("엑셀 내부 자료를 찾을 수 없습니다.");
+  let d = new DOMParser().parseFromString(s, "application/xml");
+  if (d.getElementsByTagName("parsererror").length)
+    throw Error("엑셀 XML 읽기 오류");
+  return d;
+}
+const tags = (d, n) => Array.from(d.getElementsByTagNameNS("*", n));
+function path(t) {
+  let s = t.startsWith("/") ? t.slice(1) : "xl/" + t,
+    a = [];
+  s.split("/").forEach((k) => {
+    if (k === "..") a.pop();
+    else if (k !== ".") a.push(k);
+  });
+  return a.join("/");
+}
+async function parseXlsx(file) {
+  let z = await unzip(await file.arrayBuffer()),
+    wb = xml(z.get("xl/workbook.xml")),
+    rel = xml(z.get("xl/_rels/workbook.xml.rels")),
+    links = new Map(
+      tags(rel, "Relationship").map((x) => [
+        x.getAttribute("Id"),
+        x.getAttribute("Target"),
+      ]),
+    ),
+    shared = z.has("xl/sharedStrings.xml")
+      ? tags(xml(z.get("xl/sharedStrings.xml")), "si").map((x) =>
+          tags(x, "t")
+            .map((y) => y.textContent)
+            .join(""),
+        )
+      : [];
+  let required = ["Rank", "Chapter", "Name", "Total Score", ...fields];
+  for (let sh of tags(wb, "sheet")) {
+    let id =
+        sh.getAttributeNS(
+          "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+          "id",
+        ) || sh.getAttribute("r:id"),
+      target = links.get(id);
+    if (!target) continue;
+    let doc = xml(z.get(path(target))),
+      matrix = tags(doc, "row").map((r) => {
+        let a = {};
+        for (let c of tags(r, "c")) {
+          let col = c.getAttribute("r").replace(/\d/g, ""),
+            type = c.getAttribute("t"),
+            val = tags(c, "v")[0]?.textContent ?? "";
+          if (type === "s") val = shared[Number(val)] ?? "";
+          if (type === "inlineStr")
+            val = tags(c, "t")
+              .map((t) => t.textContent)
+              .join("");
+          a[col] = val.trim();
+        }
+        return a;
+      });
+    let hi = matrix.findIndex((a) =>
+      required.every((k) => Object.values(a).includes(k)),
+    );
+    if (hi < 0) continue;
+    let hdr = Object.fromEntries(
+      Object.entries(matrix[hi]).map(([k, v]) => [v, k]),
+    );
+    let rows = [],
+      seen = new Set();
+    for (let a of matrix.slice(hi + 1)) {
+      let get = (k) => a[hdr[k]] ?? "";
+      if (!get("Name")) continue;
+      if (
+        !/^midas(?:\s|$)/i.test(get("Chapter")) &&
+        !get("Chapter").includes("미다스")
+      )
+        continue;
+      let full = get("Name").normalize("NFC"),
+        name = (full.match(/^[가-힣]+(?:\s+[가-힣]+)*/)?.[0] || full)
+          .replace(/\s+/g, "")
+          .trim();
+      let num = (k) => {
+        let s = get(k);
+        if (s === "" || !Number.isFinite(Number(s)))
+          throw Error(name + " : " + k + " 값이 비어 있거나 숫자가 아닙니다.");
+        return Number(s);
+      };
+      let rank = num("Rank"),
+        total = num("Total Score"),
+        scores = fields.map(num);
+      if (seen.has(name)) throw Error("중복 이름: " + name);
+      seen.add(name);
+      if (
+        !Number.isInteger(rank) ||
+        rank < 1 ||
+        !Number.isInteger(total) ||
+        scores.some((n, i) => !Number.isInteger(n) || n < 0 || n > max[i]) ||
+        scores.reduce((a, b) => a + b, 0) !== total
+      )
+        throw Error(name + " : 배점 또는 총점이 일치하지 않습니다.");
+      rows.push({ name, rank, total, scores });
+    }
+    if (!rows.length) throw Error("미다스 챕터 멤버를 찾을 수 없습니다.");
+    return rows;
+  }
+  throw Error(
+    "본사 트래픽라이트 엑셀 양식의 필수 열을 찾지 못했습니다. 원본 XLSX를 선택하세요.",
+  );
+}
+
+const monthFormat = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+function textField(value, limit) {
+  if (typeof value !== "string" || !value.trim() || value.length > limit)
+    throw Error("보고서의 글자 정보를 확인해 주세요.");
+  return value.trim();
+}
+function checkedSnapshot(snapshot) {
+  if (
+    !snapshot?.reports ||
+    typeof snapshot.reports !== "object" ||
+    Array.isArray(snapshot.reports)
+  ) {
+    throw Error("트래픽라이트 보고서 형식을 확인해 주세요.");
+  }
+  const entries = Object.entries(snapshot.reports);
+  if (!entries.length || entries.length > 60)
+    throw Error("보고서는 1~60개월까지 불러올 수 있습니다.");
+  const reports = Object.fromEntries(
+    entries.map(([key, report]) => {
+      if (
+        !monthFormat.test(key) ||
+        typeof report?.sourceMonth !== "string" ||
+        !monthFormat.test(report.sourceMonth) ||
+        !Array.isArray(report.rows) ||
+        !report.rows.length ||
+        report.rows.length > 200
+      ) {
+        throw Error("보고서의 월과 멤버 목록을 확인해 주세요.");
+      }
+      const seen = new Set();
+      const rows = report.rows.map((row) => {
+        const name = textField(row?.name, 120);
+        if (
+          seen.has(name) ||
+          !Number.isInteger(row.rank) ||
+          row.rank < 1 ||
+          !Array.isArray(row.scores) ||
+          row.scores.length !== max.length ||
+          row.scores.some(
+            (score, index) =>
+              !Number.isInteger(score) || score < 0 || score > max[index],
+          ) ||
+          row.scores.reduce((sum, score) => sum + score, 0) !== row.total
+        ) {
+          throw Error("중복 멤버 이름 또는 배점·총점을 확인해 주세요.");
+        }
+        seen.add(name);
+        return { name, rank: row.rank, total: row.total, scores: row.scores };
+      });
+      return [
+        key,
+        {
+          sourceMonth: report.sourceMonth,
+          source: textField(report.source, 255),
+          rows,
+          hideReasons: report.hideReasons === true,
+        },
+      ];
+    }),
+  );
+  const names = (value) => {
+    if (!Array.isArray(value) || value.length > 500)
+      throw Error("멤버 정렬 정보를 확인해 주세요.");
+    return [...new Set(value.map((name) => textField(name, 120)))];
+  };
+  return {
+    reports,
+    selected: Object.hasOwn(reports, snapshot.selected)
+      ? snapshot.selected
+      : Object.keys(reports).sort().at(-1),
+    order: names(snapshot.order || []),
+    excluded: names(snapshot.excluded || []),
+  };
+}
+function setSnapshot(snapshot) {
+  data = checkedSnapshot(snapshot);
+  $("sourceMonth").value = month(data.reports[data.selected].sourceMonth, 1);
+  render();
+}
+function notifyChanged(message) {
+  status(message);
+  document.dispatchEvent(new Event("traffic-report-change"));
+}
+async function importSnapshotFile() {
+  const file = $("snapshotFile").files[0];
+  if (!file || file.size > 3_000_000)
+    throw Error("3MB 이하의 트래픽라이트 HTML 파일을 선택하세요.");
+  const html = await file.text();
+  const payload =
+    /<script\b(?=[^>]*\bid=(["'])initial\1)[^>]*>([\s\S]*?)<\/script\s*>/i.exec(
+      html,
+    );
+  if (!payload) throw Error("트래픽라이트 보고서 HTML을 선택하세요.");
+  const incoming = checkedSnapshot(JSON.parse(payload[2]));
+  const conflicts = Object.keys(incoming.reports).filter(
+    (key) =>
+      data.reports[key] &&
+      JSON.stringify(data.reports[key]) !==
+        JSON.stringify(incoming.reports[key]),
+  );
+  if (
+    conflicts.length &&
+    !confirm(
+      conflicts.map(fmt).join(", ") + " 보고서를 불러온 내용으로 교체할까요?",
+    )
+  )
+    return;
+  setSnapshot({
+    reports: { ...data.reports, ...incoming.reports },
+    selected: incoming.selected,
+    order: [...new Set([...data.order, ...incoming.order])],
+    excluded: [...new Set([...data.excluded, ...incoming.excluded])],
+  });
+  notifyChanged(
+    Object.keys(incoming.reports).length + "개월 보고서를 불러왔습니다.",
+  );
+}
+$("importSnapshot").onclick = async () => {
+  try {
+    await importSnapshotFile();
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    $("snapshotFile").value = "";
+  }
+};
+$("import").onclick = async () => {
+  const file = $("xlsx").files[0],
+    sourceMonth = $("sourceMonth").value;
+  if (!file || !monthFormat.test(sourceMonth)) {
+    status("본사 자료 월과 엑셀 파일을 선택하세요.", true);
+    return;
+  }
+  if (file.size > 10_000_000) {
+    status("10MB 이하의 XLSX 파일을 선택하세요.", true);
+    return;
+  }
+  $("import").disabled = true;
+  try {
+    const rows = (await parseXlsx(file)).filter(
+      (row) => !data.excluded.includes(row.name),
+    );
+    if (!rows.length) throw Error("활동 멤버가 없습니다.");
+    const key = month(sourceMonth, 1);
+    if (
+      data.reports[key] &&
+      !confirm(fmt(key) + " 보고서를 새 자료로 교체하시겠습니까?")
+    )
+      return;
+    setSnapshot({
+      reports: {
+        ...data.reports,
+        [key]: {
+          sourceMonth,
+          source: file.name,
+          rows,
+          hideReasons: key <= "2026-12",
+        },
+      },
+      selected: key,
+      order: [...new Set([...data.order, ...rows.map((row) => row.name)])],
+      excluded: data.excluded,
+    });
+    notifyChanged(
+      fmt(key) + " 보고서 완성 · " + rows.length + "명 총점 검증 완료.",
+    );
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    $("import").disabled = false;
+  }
+};
+$("history").onchange = () => {
+  data.selected = $("history").value;
+  render();
+};
+$("sort").onchange = render;
+$("print").onclick = () => window.print();
+$("save").onclick = async () => {
+  try {
+    const clone = document.documentElement.cloneNode(true);
+    const engine = clone.querySelector("[data-traffic-engine]");
+    if (engine.hasAttribute("src")) {
+      const response = await fetch(engine.src);
+      if (!response.ok)
+        throw Error("HTML을 만들 수 없습니다. 다시 시도해 주세요.");
+      engine.textContent = await response.text();
+      engine.removeAttribute("src");
+      engine.removeAttribute("defer");
+    }
+    clone.querySelector("[data-traffic-access]")?.remove();
+    clone.querySelector("#board-link")?.remove();
+    clone.querySelector("#traffic-access")?.remove();
+    clone.querySelector("#saveShared")?.remove();
+    clone.querySelector("#initial").textContent = JSON.stringify(
+      checkedSnapshot(data),
+    ).replace(/</g, "\\u003c");
+    clone.querySelector("#status").textContent = "";
+    clone.dataset.standalone = "true";
+    const url = URL.createObjectURL(
+      new Blob(["<!doctype html>", clone.outerHTML], {
+        type: "text/html;charset=utf-8",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "MIDAS_트래픽라이트_" + data.selected + ".html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    status("보고서와 이력을 HTML로 저장했습니다.");
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+window.midasTraffic = {
+  open(snapshot) {
+    if (snapshot) setSnapshot(snapshot);
+    else {
+      const now = new Date();
+      $("sourceMonth").value =
+        now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+      render();
+    }
+    $("calculator").hidden = false;
+  },
+  snapshot: () => checkedSnapshot(data),
+  status,
+};
+if (document.documentElement.dataset.standalone === "true")
+  window.midasTraffic.open(JSON.parse($("initial").textContent));

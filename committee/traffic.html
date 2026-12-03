@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BNI MIDAS | 트래픽라이트 월간 보고서</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f4f6;
+        font-family: "Malgun Gothic", "맑은 고딕", Arial, sans-serif;
+        color: #20242b;
+        font-size: 14px;
+      }
+      header {
+        background: #a70d2c;
+        color: white;
+        padding: 19px max(20px, calc((100vw - 1330px) / 2));
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      header b {
+        font-size: 27px;
+        letter-spacing: -1px;
+      }
+      header span {
+        font-size: 16px;
+        font-weight: 700;
+      }
+      main {
+        max-width: 1370px;
+        margin: 24px auto;
+        padding: 0 20px;
+      }
+      .toolbar {
+        background: white;
+        border: 1px solid #e2e5e9;
+        border-radius: 10px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+      }
+      .toolbar h2 {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+      .actions {
+        display: flex;
+        align-items: end;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        color: #515761;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        border: 1px solid #cbd0d7;
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: white;
+        color: #20242b;
+        min-height: 42px;
+      }
+      button {
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.primary {
+        background: #aa1332;
+        color: white;
+        border-color: #aa1332;
+      }
+      button:hover {
+        filter: brightness(0.96);
+      }
+      .hint {
+        color: #616976;
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 12px 0 0;
+      }
+      .status {
+        margin-top: 10px;
+        color: #17613d;
+        font-weight: 700;
+      }
+      .error {
+        color: #a70d2c;
+      }
+      .report {
+        background: white;
+        border: 1px solid #e1e4e8;
+        border-radius: 9px;
+        padding: 22px;
+        overflow: auto;
+      }
+      .reporttop {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 3px solid #a70d2c;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+        gap: 10px;
+      }
+      .eyebrow {
+        color: #a70d2c;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 1.3px;
+      }
+      h1 {
+        font-size: 25px;
+        margin: 5px 0 0;
+        letter-spacing: -0.7px;
+      }
+      .meta {
+        font-size: 12px;
+        color: #555;
+        text-align: right;
+        line-height: 1.5;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+      .metric {
+        border: 1px solid #e2e5e9;
+        padding: 9px 10px;
+        border-radius: 5px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: space-between;
+        white-space: nowrap;
+      }
+      .metric b {
+        font-size: 20px;
+      }
+      .green {
+        background: #b9e6be !important;
+        color: #14532d !important;
+      }
+      .yellow {
+        background: #fff0a3 !important;
+        color: #765100 !important;
+      }
+      .red {
+        background: #ffc6c9 !important;
+        color: #8e1730 !important;
+      }
+      .black {
+        background: #d1d5db !important;
+        color: #374151 !important;
+      }
+      .tablewrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 13px;
+        min-width: 930px;
+      }
+      th,
+      td {
+        border: 1px solid #bfc6c9;
+        text-align: center;
+        padding: 6px 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        background: #3a4148;
+        color: white;
+        font-size: 12px;
+        line-height: 1.25;
+      }
+      th small {
+        font-size: 10px;
+        color: #e0e3e5;
+        display: block;
+        margin-top: 3px;
+        font-weight: 400;
+      }
+      td.name {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      td.total {
+        font-weight: 800;
+        font-size: 15px;
+      }
+      td.reason {
+        text-align: left;
+        padding-left: 7px;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+      }
+      td.up {
+        color: #087341;
+        font-weight: 700;
+      }
+      td.down {
+        color: #bd1535;
+        font-weight: 700;
+      }
+      tfoot td {
+        background: #e9edf0;
+        font-weight: 700;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 8px 0;
+        font-size: 11px;
+      }
+      .legend span {
+        padding: 3px 6px;
+        border-radius: 3px;
+      }
+      .foot {
+        font-size: 11px;
+        color: #4b5560;
+        line-height: 1.5;
+        margin-top: 9px;
+      }
+      .foot p {
+        margin: 3px 0;
+      }
+      .reportnote {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #765100;
+      }
+      .screenonly {
+        display: block;
+      }
+      @media (max-width: 800px) {
+        main {
+          padding: 0 10px;
+          margin: 12px auto;
+        }
+        .report {
+          padding: 12px;
+        }
+        .metrics {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .reporttop {
+          display: block;
+        }
+        .meta {
+          text-align: left;
+        }
+        h1 {
+          font-size: 21px;
+        }
+      }
+      @page {
+        size: A4 landscape;
+        margin: 7mm 7mm 6mm;
+      }
+      @media print {
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        body {
+          background: white;
+        }
+        header,
+        .toolbar,
+        .screenonly {
+          display: none !important;
+        }
+        main {
+          max-width: none;
+          margin: 0;
+          padding: 0;
+        }
+        .report {
+          border: 0;
+          border-radius: 0;
+          padding: 0;
+          overflow: visible;
+        }
+        .reporttop {
+          padding-bottom: 2mm;
+          margin-bottom: 2mm;
+        }
+        h1 {
+          font-size: 17pt;
+          margin: 1mm 0 0;
+        }
+        .eyebrow,
+        .meta {
+          font-size: 8pt;
+        }
+        .metrics {
+          gap: 1.5mm;
+          margin-bottom: 2mm;
+        }
+        .metric {
+          padding: 1mm 2mm;
+          font-size: 8pt;
+          border-radius: 1mm;
+        }
+        .metric b {
+          font-size: 12pt;
+        }
+        .tablewrap {
+          overflow: visible;
+        }
+        table {
+          min-width: 0;
+          font-size: 7.7pt;
+        }
+        th {
+          font-size: 7.4pt;
+          padding: 1mm 0.4mm;
+          line-height: 1.15;
+        }
+        th small {
+          font-size: 6.5pt;
+          margin-top: 0.4mm;
+        }
+        td {
+          padding: 0.35mm 0.4mm;
+          line-height: 1.1;
+          height: 3.65mm;
+        }
+        td.total {
+          font-size: 9pt;
+        }
+        td.reason {
+          font-size: 6.6pt;
+          padding-left: 1mm;
+        }
+        thead {
+          display: table-header-group;
+        }
+        tfoot {
+          display: table-row-group;
+        }
+        tr {
+          break-inside: avoid;
+        }
+        .legend {
+          font-size: 7pt;
+          margin: 1.2mm 0;
+          gap: 2mm;
+        }
+        .legend span {
+          padding: 0.4mm 1mm;
+        }
+        .foot,
+        .reportnote {
+          font-size: 7pt;
+          line-height: 1.25;
+          margin-top: 1.5mm;
+        }
+        .foot p {
+          margin: 0.5mm 0;
+        }
+      }
+      header {
+        flex-wrap: wrap;
+      }
+      header a {
+        color: white;
+        text-decoration: none;
+        margin-inline-start: auto;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .actions input[type="file"] {
+        width: min(100%, 250px);
+      }
+      .metric {
+        min-width: 0;
+        white-space: normal;
+        flex-wrap: wrap;
+      }
+      :focus-visible {
+        outline: 3px solid #ed7390;
+        outline-offset: 2px;
+      }
+      @media (max-width: 420px) {
+        .metrics {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>BNI</b><span>MIDAS CHAPTER · 트래픽라이트 관리</span
+      ><a id="board-link" href="./#board">← 업무보드</a>
+    </header>
+    <div id="traffic-access" class="toolbar" role="status">
+      위원 계정을 확인하는 중…
+    </div>
+    <main id="calculator" hidden>
+      <section class="toolbar">
+        <h2>트래픽라이트 계산기</h2>
+        <div class="actions">
+          <label
+            >기존 보고서 HTML<input
+              type="file"
+              id="snapshotFile"
+              accept=".html,.htm,text/html"
+          /></label>
+          <button id="importSnapshot" type="button">기존 HTML 불러오기</button>
+          <button id="saveShared" type="button" class="primary" disabled hidden>
+            위원 공용으로 저장
+          </button>
+        </div>
+        <div class="actions">
+          <label>본사 자료 월<input id="sourceMonth" type="month" /></label
+          ><label
+            >본사 엑셀 (.xlsx)<input
+              type="file"
+              id="xlsx"
+              accept=".xlsx" /></label
+          ><button class="primary" id="import">보고서 만들기</button
+          ><label>보고서 선택<select id="history"></select></label
+          ><label
+            >정렬<select id="sort">
+              <option value="order">기존 멤버 순서</option>
+              <option value="rank">본사 순위</option>
+              <option value="name">이름순</option>
+            </select></label
+          ><button id="save">HTML 저장 (이력 포함)</button
+          ><button class="primary" id="print">A4 인쇄 / PDF 저장</button>
+        </div>
+        <p class="hint">
+          기존 HTML에서 지난 보고서를 불러오거나 본사 XLSX로 새 보고서를
+          만드세요. 본사 자료 월의 다음 달이 배포 월입니다.
+        </p>
+        <div id="status" class="status" role="status"></div>
+      </section>
+      <article class="report" hidden>
+        <div class="reporttop">
+          <div>
+            <div class="eyebrow">BNI MIDAS CHAPTER</div>
+            <h1 id="title"></h1>
+          </div>
+          <div class="meta" id="meta"></div>
+        </div>
+        <div class="metrics" id="metrics"></div>
+        <div class="tablewrap">
+          <table>
+            <colgroup id="cols"></colgroup>
+            <thead id="thead"></thead>
+            <tbody id="tbody"></tbody>
+            <tfoot id="tfoot"></tfoot>
+          </table>
+        </div>
+        <div class="legend">
+          <span class="green">그린 70~100</span
+          ><span class="yellow">엠버 50~69</span
+          ><span class="red">레드 30~49</span
+          ><span class="black">그레이 0~29</span
+          ><span>항목별 배경: 배점 대비 점수가 높을수록 녹색</span>
+        </div>
+        <div class="foot" id="foot"></div>
+      </article>
+    </main>
+    <script id="initial" type="application/json">
+      { "reports": {}, "selected": "", "order": [], "excluded": [] }
+    </script>
+    <script defer src="traffic-report.js?v=4b82536caf58" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=4b82536caf58" data-traffic-access></script>
+  </body>
+</html>

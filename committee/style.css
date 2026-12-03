@@ -137,3 +137,4 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .board-pdf-page canvas[hidden]{display:none}
 .board-pdf-controls:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
 .board-file-status:not(:empty){margin:6px 0}
+.board-shortcuts a.menu-tile{min-height:44px;color:var(--ink);text-decoration:none}
