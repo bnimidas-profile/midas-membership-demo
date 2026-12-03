@@ -494,6 +494,7 @@ $("save").onclick = async () => {
     ).replace(/</g, "\\u003c");
     clone.querySelector("#status").textContent = "";
     clone.dataset.standalone = "true";
+    clone.classList.remove("traffic-embedded");
     const url = URL.createObjectURL(
       new Blob(["<!doctype html>", clone.outerHTML], {
         type: "text/html;charset=utf-8",

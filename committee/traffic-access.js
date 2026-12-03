@@ -1,4 +1,4 @@
-import { openStore } from "./storage.js?v=4b82536caf58";
+import { openStore } from "./storage.js?v=9e89f8dc7185";
 
 const recordId = "midas-traffic-light";
 const recordKind = "traffic-light-report";
@@ -49,7 +49,12 @@ async function start() {
     }
   };
 }
-start().catch(() => {
-  access.textContent =
-    "계산기를 열 수 없습니다. 업무보드에서 로그인 상태를 확인해 주세요.";
-});
+if (window.parent === window) {
+  location.replace("./#traffic");
+} else {
+  document.documentElement.classList.add("traffic-embedded");
+  start().catch(() => {
+    access.textContent =
+      "계산기를 열 수 없습니다. 업무보드에서 로그인 상태를 확인해 주세요.";
+  });
+}

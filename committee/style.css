@@ -137,4 +137,7 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .board-pdf-page canvas[hidden]{display:none}
 .board-pdf-controls:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
 .board-file-status:not(:empty){margin:6px 0}
-.board-shortcuts a.menu-tile{min-height:44px;color:var(--ink);text-decoration:none}
+.traffic-main{width:min(100% - 20px,1370px);padding-top:8px}
+.traffic-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:5px}
+.traffic-toolbar h1{font-size:1rem}
+.traffic-frame{display:block;width:100%;height:max(250px,calc(100dvh - 215px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));border:0;border-radius:10px}

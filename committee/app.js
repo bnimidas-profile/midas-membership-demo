@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=4b82536caf58';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=4b82536caf58';
-import {openStore} from './storage.js?v=4b82536caf58';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=4b82536caf58';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=9e89f8dc7185';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=9e89f8dc7185';
+import {openStore} from './storage.js?v=9e89f8dc7185';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=9e89f8dc7185';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -15,6 +15,10 @@ const admin=()=>store.role==='admin';
 const nameOf=id=>state.members.find(row=>row.id===id)?.name||'';
 const route=()=>location.hash==='#mpe'||location.hash.startsWith('#renewals/')?'renewals':location.hash.slice(1)||'home';
 function go(id){
+  if(id==='board'&&route()==='traffic'){
+    if(window.history.state?.fromTrafficBoard) return window.history.back();
+    return location.replace('#board');
+  }
   if(route()!==id||mpeMember){location.hash=id;return;}
   query='';
   if(id==='renewals') renewalFilter='all';
@@ -25,7 +29,8 @@ function syncNavigation(){
   if(!state) return;
   document.querySelector('#attachment-viewer')?.close();
   document.querySelector('#board-file-viewer')?.close();
-  const list=route()==='renewals'?window.history.state?.renewalList:null;
+  const list=route()==='renewals'?window.history.state?.renewalList:
+    route()==='board'?window.history.state?.trafficBoard:null;
   const memberId=/^#renewals\/([a-zA-Z0-9_-]+)$/.exec(location.hash)?.[1];
   mpeMember=live(state.members).some(member=>member.id===memberId)?memberId:'';
   renewalFilter=list?.filter||'all';
@@ -39,7 +44,8 @@ const empty=label=>`<div class="empty">${label}</div>`;
 const search=label=>`<label class="search"><span aria-hidden="true">⌕</span><input type="search" id="search" placeholder="${label}" aria-label="${label}" value="${e(query)}"></label>`;
 const dateInput=()=>`<label class="date-field">주간회의 날짜 <input type="date" id="meeting" value="${e(meeting)}"></label>`;
 const visible=()=>config(state).menu.filter(id=>entries.some(([key])=>key===id));
-const canOpen=id=>id==='settings'?admin():['home','all','alerts','schedule','history'].includes(id)||visible().includes(id);
+const canOpen=id=>id==='settings'?admin():id==='traffic'?!store.demo&&visible().includes('board'):
+  ['home','all','alerts','schedule','history'].includes(id)||visible().includes(id);
 function notify(message){
   const toast=document.querySelector('#toast');
   toast.textContent=message;
@@ -117,7 +123,7 @@ async function save(changes,{refresh=true}={}){
   notify('저장했습니다.');
 }
 function canRefreshSharedState(){
-  return state&&!store.demo&&!document.hidden&&!busyOperations.size&&!mpeSaving&&
+  return state&&!store.demo&&route()!=='traffic'&&!document.hidden&&!busyOperations.size&&!mpeSaving&&
     !document.querySelector('dialog[open],#mpe-form[data-dirty]')&&
     !document.activeElement?.matches('input,textarea,select');
 }
@@ -142,7 +148,8 @@ function header(){
   return `<header class="top"><div class="top-inner"><button class="brand" data-action="go:home" aria-label="홈"><img class="brand-icon" src="icon-192.png?v=5" alt="BNI membership" width="54" height="54"><span><strong>미다스챕터</strong><small>멤버십위원회</small></span></button><div class="top-actions"><button class="icon-button bell" data-action="go:alerts" aria-label="알림"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></button> <button class="icon-button" data-action="go:all" aria-label="전체 메뉴">☰</button></div></div></header>`;
 }
 function nav(){
-  return `<nav class="bottom" aria-label="주 메뉴"><div>${[['home','홈','⌂'],['board','업무','▤'],['members','멤버','♙'],['renewals','갱신','↻'],['all','전체','⊞']].filter(([id])=>canOpen(id)).map(([id,label,symbol])=>`<button data-action="go:${id}" ${route()===id?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div></nav>`;
+  const active=route()==='traffic'?'board':route();
+  return `<nav class="bottom" aria-label="주 메뉴"><div>${[['home','홈','⌂'],['board','업무','▤'],['members','멤버','♙'],['renewals','갱신','↻'],['all','전체','⊞']].filter(([id])=>canOpen(id)).map(([id,label,symbol])=>`<button data-action="go:${id}" ${active===id?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div></nav>`;
 }
 const heading=(title,description='')=>`<div class="page-head"><h1>${title}</h1>${description?`<p>${description}</p>`:''}</div>`;
 const section=(title,body,extra='')=>`<section><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`;
@@ -277,8 +284,18 @@ function boardShortcuts(){
     .filter(([id])=>canOpen(id))
     .map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile'))
     .join('');
-  const calculator=!store.demo?`<a class="menu-tile" href="traffic.html">${icon('▦')}트래픽라이트 계산기</a>`:'';
+  const calculator=canOpen('traffic')?btn(icon('▦')+'트래픽라이트 계산기','traffic-open','menu-tile'):'';
   return shortcuts||calculator?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}${calculator}</div>`:'';
+}
+function openTrafficCalculator(){
+  if(route()!=='board'||!canOpen('traffic')) return;
+  window.history.replaceState({...window.history.state,trafficBoard:{query,scroll:window.scrollY}},'');
+  window.history.pushState({fromTrafficBoard:true},'','#traffic');
+  syncNavigation();
+}
+function trafficCalculator(){
+  return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html"></iframe>`;
 }
 function favoriteAddress(value){
   try {
@@ -1016,6 +1033,7 @@ function render(){
   let body;
   if(!canOpen(id)) body=heading('메뉴를 열 수 없습니다.')+btn('홈으로','go:home');
   else if(id==='home') body=dashboard();
+  else if(id==='traffic') body=trafficCalculator();
   else if(id==='all') body=allMenus();
   else if(id==='attendance') body=attendance();
   else if(id==='schedule') body=schedule();
@@ -1024,7 +1042,7 @@ function render(){
   else if(id==='settings') body=settings();
   else if(id==='alerts') body=heading('긴급 확인 사항')+(urgent().map(row=>rowCard(row.name,row.due||row.date||'','edit:'+(state.issues.includes(row)?'issues':'board')+':'+row.id,statusPill(row.status))).join('')||empty('긴급 확인 사항이 없습니다.'));
   else body=generic(id);
-  app.innerHTML=header()+`<main id="main">${body}</main>`+nav();
+  app.innerHTML=header()+`<main id="main"${id==='traffic'?' class="traffic-main"':''}>${body}</main>`+nav();
 }
 async function updateReport(date){
   clearReport();
@@ -1128,6 +1146,8 @@ async function action(value){
   const [type,a,b]=value.split(':');
   if(type==='go'){if(state) return go(a);return;}
   if(!state && !['login','logout'].includes(type)) return;
+  if(type==='traffic-open') return openTrafficCalculator();
+  if(type==='traffic-back'&&route()==='traffic') return go('board');
   if(type==='board-file-add') return addBoardFile();
   if(type==='board-link-edit') return editBoardFavorite(a);
   if(type==='board-file-preview'||type==='board-file-download'){
