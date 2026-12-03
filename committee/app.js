@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=61460c2e0ba4';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=61460c2e0ba4';
-import {openStore} from './storage.js?v=61460c2e0ba4';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=61460c2e0ba4';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=e807b8abc278';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=e807b8abc278';
+import {openStore} from './storage.js?v=e807b8abc278';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=e807b8abc278';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -164,6 +164,7 @@ const memberBadges=[
   ['communityBuilder','커뮤니티 빌더','plum'],
   ['director','디렉터','blue'],
   ['ambassador','엠버서더','yellow'],
+  ['passportInProgress','패스포트 진행 중','teal'],
 ];
 function hasMemberBadge(member,key){
   if(key==='director') return member.director??(member.bniRole==='디렉터');
@@ -897,7 +898,8 @@ const auditFields={
   confirmed:'평가표 확정 여부',deleted:'휴지통 상태',role:'접근 권한',email:'이메일',user_id:'계정 ID',
   menu:'메뉴 구성',next:'다음 회의 날짜',report:'보고서 양식',early:'조퇴 여부',cycle:'갱신 주기',
 };
-const auditFieldLabel=(table,key)=>fields[table]?.find(field=>field.key===key)?.label||auditFields[key]||key;
+const auditFieldLabel=(table,key)=>fields[table]?.find(field=>field.key===key)?.label||
+  (table==='members'?memberBadges.find(([id])=>id===key)?.[1]:null)||auditFields[key]||key;
 const auditDate=date=>new Date(date).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
 const auditTitle=entry=>entry.after?.name||entry.before?.name||
   nameOf(entry.after?.member||entry.before?.member)||entry.after?.email||entry.before?.email||entry.recordLabel||

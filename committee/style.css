@@ -46,6 +46,7 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .badge-plum{--badge-bg:#eee5f3;--badge-border:#ceb9d8;--badge-ink:#5b3966}
 .badge-blue{--badge-bg:#e3efff;--badge-border:#aecbf0;--badge-ink:#184e89}
 .badge-yellow{--badge-bg:#fff5bb;--badge-border:#e6ce65;--badge-ink:#645400}
+.badge-teal{--badge-bg:#d9f2f1;--badge-border:#9fceca;--badge-ink:#145652}
 .badge-options{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 0;margin:0;border:0}
 .badge-options legend{font-weight:700}
 .badge-option{display:inline-flex;position:relative;align-items:center;cursor:pointer}
