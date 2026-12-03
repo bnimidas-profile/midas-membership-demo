@@ -68,6 +68,15 @@ export function orderedMembers(state){
     a.id.localeCompare(b.id,'en',{numeric:true}));
 }
 export const isWithdrawn=status=>status==='탈회'||status==='탈퇴';
+export const isWithdrawalTransition=(before,after)=>
+  Boolean(before&&!before.deleted&&!after.deleted&&!isWithdrawn(before.status)&&isWithdrawn(after.status));
+export function withdrawalVisit(state,member,date){
+  const exists=(state.visits||[]).some(row=>row.member===member&&(
+    row.kind==='member-withdrawal'&&row.withdrawnOn===date||
+    !row.deleted&&row.status!=='취소'&&row.date===date));
+  if(exists) return null;
+  return {id:crypto.randomUUID(),kind:'member-withdrawal',member,date,withdrawnOn:date,type:'탈회',status:'완료'};
+}
 export function chapterRoster(state){
   let inactiveBefore=0;
   return orderedMembers(state).flatMap(member=>{

@@ -1,4 +1,4 @@
-import {visitorTypes,statuses,live} from './model.js?v=6570b1ab484c';
+import {visitorTypes,statuses,live} from './model.js?v=61460c2e0ba4';
 const f=(key,label,type='text',options)=>({key,label,type,options});
 const name=(label='제목')=>f('name',label);
 const date=(label='날짜')=>f('date',label,'date');
@@ -22,7 +22,7 @@ export const fields={
   votes:[name('투표 안건'),date('투표 날짜'),select('status','진행 상태','예정','진행 중','완료'),notes('투표 설명 및 비고')],
   letters:[name('제목'),member(),date('발송 예정일'),select('status','진행 상태','작성 중','검토 중','발송 완료'),notes('레터 내용')],
   issues:[name('이슈 제목'),date('등록일'),member('관련 멤버'),select('status','진행 상태','접수','검토 중','해결'),select('priority','우선순위','일반','긴급'),f('owner','담당 위원'),notes('내용 및 조치')],
-  visits:[date('확인 날짜'),member('참여 멤버'),select('type','구분','자방','개방'),select('status','상태','예정','완료','취소'),notes()],
+  visits:[date('확인 날짜'),member('참여 멤버'),select('type','구분','자방','개방','탈회'),select('status','상태','예정','완료','취소'),notes()],
   mpe:[f('date','평가 날짜','compact-date'),select('decision','갱신 승인 여부','미결정','승인','조건부 승인','보류','반려','미갱신'),f('opinion','평가 의견 및 특이사항','textarea'),...interviewFields],
 };
 export const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=6570b1ab484c';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=61460c2e0ba4';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
@@ -43,7 +43,7 @@ export async function openStore() {
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=6570b1ab484c');
+  const {createClient}=await import('./supabase-client.js?v=61460c2e0ba4');
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});

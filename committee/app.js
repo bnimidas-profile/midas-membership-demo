@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=6570b1ab484c';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=6570b1ab484c';
-import {openStore} from './storage.js?v=6570b1ab484c';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=6570b1ab484c';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=61460c2e0ba4';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=61460c2e0ba4';
+import {openStore} from './storage.js?v=61460c2e0ba4';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=61460c2e0ba4';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -261,6 +261,7 @@ function listContent(table){
   const candidates=table==='renewals'&&renewalFilter==='conditional'?records.filter(row=>row.status==='조건부 승인'):records;
   const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,table==='admissions'?admissionStatus(row.status):'',row.type,row.date,table==='admissions'?row.approvedOn:'',row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
   if(table==='meetings'||table==='admissions') return monthlyRecordSections(filtered,table);
+  if(table==='visits') filtered.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'en'));
   return filtered.map(row=>{
     if(table==='members'){
       const badges=memberBadges.filter(([key])=>hasMemberBadge(row,key)).map(([,label,color])=>
@@ -510,8 +511,11 @@ function edit(table,id='',defaults={}){
   const weekly=isSchedule&&(row.type==='주간회의'||row.regularDate);
   const meetingOption=weekly?btn(row.cancelled?'주간회의 다시 표시':'이 날 주간회의 없음','weekly-toggle:'+row.date+':'+row.id):'';
   const trash=existing&&admin()&&!weekly?`<div class="editor-meta">등록 ${e(existing.createdBy||'샘플')} · 수정 ${e(existing.updatedBy||'—')} ${btn('휴지통으로 이동','delete:'+table+':'+existing.id,'danger')}</div>`:'';
-  modal(e(isSchedule?'챕터 일정':labelOf(table))+(existing||row.regularDate?' 수정':' 등록'),approvalNotice(table,existing)+(table==='meetings'?meetingFields(row):isSchedule?scheduleForm(row):formFields(editorFields,initial,state))+attachmentFields(table,row,store.demo)+meetingOption+trash,async form=>{
+  const withdrawalDate=table==='members'&&existing&&!existing.deleted&&!isWithdrawn(existing.status)?
+    `<div data-withdrawal-date hidden><label class="field">탈회 확인 날짜<input name="withdrawnOn" type="date" value="${localDate()}"></label></div>`:'';
+  modal(e(isSchedule?'챕터 일정':labelOf(table))+(existing||row.regularDate?' 수정':' 등록'),approvalNotice(table,existing)+(table==='meetings'?meetingFields(row):isSchedule?scheduleForm(row):formFields(editorFields,initial,state))+withdrawalDate+attachmentFields(table,row,store.demo)+meetingOption+trash,async form=>{
     const updated={...row,...readFields(form,editorFields)};
+    let visit;
     if(inputs.some(field=>field.key==='name')&&!updated.name) throw Error('이름 또는 제목을 입력하세요.');
     if(table==='members'&&updated.listeningNumber!==null){
       if(!Number.isInteger(updated.listeningNumber)||updated.listeningNumber<1) throw Error('경청표 번호는 1 이상의 정수로 입력하세요.');
@@ -521,6 +525,12 @@ function edit(table,id='',defaults={}){
       if(updated.renewalMonth&&!/^[1-9][0-9]{3}$/.test(updated.renewalYear)) throw Error('갱신 연도를 네 자리로 입력하세요.');
       updated.renewalYear=updated.renewalMonth?updated.renewalYear:null;
       updated.expiry=renewalSchedule(updated).expiry;
+      if(isWithdrawalTransition(existing,updated)){
+        const date=form.elements.withdrawnOn.value;
+        if(!validRecordDate(date)) throw Error('탈회 확인 날짜를 입력하세요.');
+        updated.withdrawnOn=date;
+        visit=withdrawalVisit(state,updated.id,date);
+      } else if(!isWithdrawn(updated.status)) delete updated.withdrawnOn;
     }
     if(isSchedule){
       updated.endDate=updated.endDate||updated.date;
@@ -570,7 +580,8 @@ function edit(table,id='',defaults={}){
     }
     const attachments=await readAttachments(form,table,row.attachments,store.demo);
     if(attachments) updated.attachments=attachments;
-    await save([upsert(table,updated)]);
+    await save(visit?[upsert(table,updated),upsert('visits',visit)]:[upsert(table,updated)]);
+    if(visit) notify('탈회 기록을 자방·개방에 등록했습니다.');
   });
   const form=dialog.querySelector('form');
   if(existing) Object.assign(form.dataset,{recordTable:table,recordId:existing.id});
@@ -680,7 +691,7 @@ function formatCompactDate(input){
   const caret=before+Number(before>4)+Number(before>6);
   input.setSelectionRange(caret,caret);
 }
-function validEvaluationDate(value){
+function validRecordDate(value){
   if(!/^[1-9]\d{3}-\d{2}-\d{2}$/u.test(value)) return false;
   const date=new Date(value+'T00:00:00Z');
   return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
@@ -1413,6 +1424,10 @@ document.addEventListener('input',event=>{
   if(targets) targets.innerHTML=renewalGroupList();
 });
 document.addEventListener('change',event=>{
+  if(event.target.matches('#dialog [name=status]')){
+    const withdrawal=event.target.form.querySelector('[data-withdrawal-date]');
+    if(withdrawal) withdrawal.hidden=!isWithdrawn(event.target.value);
+  }
   if(event.target.form?.id==='mpe-form') event.target.form.dataset.dirty='true';
   if(event.target.matches('[data-attachment-files]')){
     if(event.target.form?.id==='mpe-form'&&event.target.files.length){
@@ -1456,7 +1471,7 @@ document.addEventListener('submit',async event=>{
   const assessment=data.get('assessment')||'';
   const details=readFields(form,fields.mpe);
   omitUnusedInterviewFields(details,row);
-  if(!validEvaluationDate(details.date)){
+  if(!validRecordDate(details.date)){
     error.textContent='평가 날짜를 실제 날짜로 입력하세요. 예: 20261122';
     form.elements.date.focus();
     return;
@@ -1478,7 +1493,7 @@ document.addEventListener('submit',async event=>{
   const {renewalDate,...renewalValues}=readFields(form,renewalDetailsFields);
   const renewalChanged=renewalDate!==(renewal.date||'')||
     renewalValues.status!==(renewal.status||'검토 중')||renewalValues.notes!==(renewal.notes||'').trim();
-  if(renewalChanged&&!validEvaluationDate(renewalDate)){
+  if(renewalChanged&&!validRecordDate(renewalDate)){
     error.textContent='갱신 결정 날짜를 입력하세요.';
     form.elements.renewalDate.focus();
     return;
