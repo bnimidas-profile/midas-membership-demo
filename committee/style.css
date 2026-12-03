@@ -47,10 +47,10 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
   clip-path:polygon(0 54%,2% 25%,5% 9%,10% 2%,23% 1%,43% 9%,64% 18%,83% 30%,100% 49%,91% 63%,72% 81%,51% 94%,31% 99%,11% 96%,5% 88%,2% 75%);
   transform:rotate(1.2deg);
 }
-.traffic-green{--traffic-color:rgb(57 224 93 / .62)}
-.traffic-amber{--traffic-color:rgb(250 255 30 / .82)}
-.traffic-red{--traffic-color:rgb(255 60 73 / .53)}
-.traffic-gray{--traffic-color:rgb(137 149 160 / .48)}
+.traffic-green{--traffic-color:rgb(57 224 93 / .50)}
+.traffic-amber{--traffic-color:rgb(250 255 30 / .68)}
+.traffic-red{--traffic-color:rgb(255 60 73 / .42)}
+.traffic-gray{--traffic-color:rgb(137 149 160 / .39)}
 .badge-settings{flex:none;margin-right:8px;padding:0 8px;border:0;border-radius:8px;background:#fff0f3;color:var(--red);font-size:.72rem;font-weight:750;white-space:nowrap}
 .member-badge{display:inline-block;padding:2px 6px;border-radius:99px;border:1px solid var(--badge-border);background:var(--badge-bg);color:var(--badge-ink);font-size:.68rem;font-weight:750;line-height:1.35;white-space:nowrap}
 .badge-gold{--badge-bg:#f6e4b4;--badge-border:#d2ae61;--badge-ink:#674515}
