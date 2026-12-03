@@ -7,6 +7,14 @@
     <style>
       .traffic-embedded header { display: none; }
       .traffic-embedded main { margin: 0 auto; }
+      .actions + .actions { margin-top: 10px; }
+      .score-search-result { border: 1px solid #e2e5e9; border-radius: 8px; padding: 10px; margin-top: 8px; }
+      .score-search-title { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+      .score-search-title strong { padding: 2px 8px; border-radius: 5px; }
+      .score-breakdown { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; }
+      .score-breakdown div { display: flex; gap: 4px; }
+      .score-breakdown dd { margin: 0; font-weight: 700; }
+      @media screen { .traffic-searching .report { display: none; } }
       * {
         box-sizing: border-box;
       }
@@ -421,7 +429,7 @@
     <main id="calculator" hidden>
       <section class="toolbar">
         <h2>트래픽라이트 계산기</h2>
-        <div class="actions">
+        <div class="actions" data-traffic-editor hidden>
           <label
             >기존 보고서 HTML<input
               type="file"
@@ -433,15 +441,17 @@
             위원 공용으로 저장
           </button>
         </div>
-        <div class="actions">
+        <div class="actions" data-traffic-editor hidden>
           <label>본사 자료 월<input id="sourceMonth" type="month" /></label
           ><label
             >본사 엑셀 (.xlsx)<input
               type="file"
               id="xlsx"
               accept=".xlsx" /></label
-          ><button class="primary" id="import">보고서 만들기</button
-          ><label>보고서 선택<select id="history"></select></label
+          ><button class="primary" id="import">보고서 만들기</button>
+        </div>
+        <div class="actions">
+          <label>보고서 선택<select id="history"></select></label
           ><label
             >정렬<select id="sort">
               <option value="order">기존 멤버 순서</option>
@@ -451,11 +461,20 @@
           ><button id="save">HTML 저장 (이력 포함)</button
           ><button class="primary" id="print">A4 인쇄 / PDF 저장</button>
         </div>
-        <p class="hint">
+        <div class="actions">
+          <label>이름 검색<input id="scoreName" type="search" maxlength="120" placeholder="멤버 이름"></label>
+          <label>검색 월<select id="scoreMonth"></select></label>
+        </div>
+        <p class="hint" data-traffic-editor hidden>
           기존 HTML에서 지난 보고서를 불러오거나 본사 XLSX로 새 보고서를
           만드세요. 본사 자료 월의 다음 달이 배포 월입니다.
         </p>
         <div id="status" class="status" role="status"></div>
+      </section>
+      <section class="toolbar screenonly" id="scoreResults" hidden aria-labelledby="scoreResultsTitle">
+        <h2 id="scoreResultsTitle">점수 검색 결과</h2>
+        <p id="scoreResultsCount" role="status"></p>
+        <div id="scoreMatches"></div>
       </section>
       <article class="report" hidden>
         <div class="reporttop">
@@ -487,7 +506,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=9e89f8dc7185" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=9e89f8dc7185" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=6570b1ab484c" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=6570b1ab484c" data-traffic-access></script>
   </body>
 </html>

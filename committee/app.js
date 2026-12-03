@@ -1,11 +1,11 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=9e89f8dc7185';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=9e89f8dc7185';
-import {openStore} from './storage.js?v=9e89f8dc7185';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=9e89f8dc7185';
+import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,workbookChanges} from './model.js?v=6570b1ab484c';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=6570b1ab484c';
+import {openStore} from './storage.js?v=6570b1ab484c';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=6570b1ab484c';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
-let store,state,meeting,query='',mpeMember='',attendanceMode='meeting',historyMode='all',renewalFilter='all';
+let store,state,meeting,query='',boardFileQuery='',mpeMember='',attendanceMode='meeting',historyMode='all',renewalFilter='all';
 let meetingPinned=false,lastUpcoming,lastMonth,calendarMonth;
 let promptInstall,reportFile,reportUrl,reportRevision=0;
 let toastTimer,mpeSaving=false;
@@ -35,6 +35,7 @@ function syncNavigation(){
   mpeMember=live(state.members).some(member=>member.id===memberId)?memberId:'';
   renewalFilter=list?.filter||'all';
   query=list?.query||'';
+  boardFileQuery=route()==='board'?list?.boardFileQuery||'':'';
   render();
   window.scrollTo(0,mpeMember?0:list?.scroll||0);
 }
@@ -173,7 +174,7 @@ function rowCard(title,sub,action,end='',badges=''){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${e(title)}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const boardDocument='board-document',boardFavorite='board-favorite';
-const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report'].includes(row.kind);
+const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month'].includes(row.kind);
 const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
 const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
@@ -289,7 +290,7 @@ function boardShortcuts(){
 }
 function openTrafficCalculator(){
   if(route()!=='board'||!canOpen('traffic')) return;
-  window.history.replaceState({...window.history.state,trafficBoard:{query,scroll:window.scrollY}},'');
+  window.history.replaceState({...window.history.state,trafficBoard:{query,boardFileQuery,scroll:window.scrollY}},'');
   window.history.pushState({fromTrafficBoard:true},'','#traffic');
   syncNavigation();
 }
@@ -307,20 +308,27 @@ function favoriteAddress(value){
 function boardResource(kind,id){
   return live(state.board).find(row=>row.kind===kind&&row.id===id);
 }
-function boardResources(){
-  const rows=[...live(state.board)].reverse();
-  const remove=row=>admin()?btn('삭제','delete:board:'+row.id,'text-button'):'';
-  const documents=rows.filter(row=>row.kind===boardDocument).map(row=>`<article class="board-resource">
+const removeBoardResource=row=>admin()?btn('삭제','delete:board:'+row.id,'text-button'):'';
+function boardDocumentList(){
+  const keyword=boardFileQuery.trim().normalize('NFC').toLowerCase();
+  const documents=[...live(state.board)].reverse().filter(row=>row.kind===boardDocument&&
+    [row.name,row.fileName].some(value=>String(value||'').normalize('NFC').toLowerCase().includes(keyword)));
+  return documents.map(row=>`<article class="board-resource">
     <div><h3>${e(row.name)}</h3><small>${e(row.fileName)}</small></div>
     <div class="board-resource-actions">${btn('바로 보기','board-file-preview:'+row.id)}
-      ${btn('다운로드','board-file-download:'+row.id)}${remove(row)}</div></article>`).join('');
-  const favorites=rows.filter(row=>row.kind===boardFavorite).map(row=>{
+      ${btn('다운로드','board-file-download:'+row.id)}${removeBoardResource(row)}</div></article>`).join('')||
+    empty(keyword?'검색 결과가 없습니다.':store.demo?'파일 등록은 위원 전용 운영판에서 할 수 있습니다.':'등록된 자료가 없습니다.');
+}
+function boardResources(){
+  const favorites=[...live(state.board)].reverse().filter(row=>row.kind===boardFavorite).map(row=>{
     const url=favoriteAddress(row.url);
     return `<article class="board-resource"><div><h3>${e(row.name)}</h3><small>${e(url||'주소를 확인해 주세요.')}</small></div>
       <div class="board-resource-actions">${url?`<a class="secondary" href="${e(url)}" target="_blank" rel="noopener noreferrer">바로가기</a>
-      ${btn('복사하기','board-link-copy:'+row.id)}`:''}${btn('수정','board-link-edit:'+row.id,'text-button')}${remove(row)}</div></article>`;
+      ${btn('복사하기','board-link-copy:'+row.id)}`:''}${btn('수정','board-link-edit:'+row.id,'text-button')}${removeBoardResource(row)}</div></article>`;
   }).join('');
-  return section('자료 보관함',documents||empty(store.demo?'파일 등록은 위원 전용 운영판에서 할 수 있습니다.':'등록된 자료가 없습니다.'),
+  return section('자료 보관함',`<div class="toolbar"><label class="search"><span aria-hidden="true">⌕</span>
+    <input id="board-file-search" type="search" aria-label="자료 검색" placeholder="제목 또는 파일명 검색" value="${e(boardFileQuery)}"></label></div>
+    <div id="board-file-results" aria-live="polite">${boardDocumentList()}</div>`,
     store.demo?'':btn('＋ 파일 추가','board-file-add','primary'))+
     section('즐겨찾는 주소',favorites||empty('등록된 주소가 없습니다.'),btn('＋ 주소 추가','board-link-edit','primary'));
 }
@@ -887,7 +895,7 @@ const auditSubtitle=entry=>{
   const kind=(entry.after||entry.before)?.kind;
   const label=entry.table==='board'&&kind===boardDocument?'자료 보관함':
     entry.table==='board'&&kind===boardFavorite?'즐겨찾는 주소':
-    entry.table==='board'&&kind==='traffic-light-report'?'트래픽라이트 계산기':labelOf(entry.table);
+    entry.table==='board'&&['traffic-light-report','traffic-light-month'].includes(kind)?'트래픽라이트 계산기':labelOf(entry.table);
   return [label,auditDate(entry.date),entry.actor].join(' · ');
 };
 function auditValue(value,key,entry){
@@ -1382,6 +1390,11 @@ document.addEventListener('click',event=>{
   });
 });
 document.addEventListener('input',event=>{
+  if(event.target.id==='board-file-search'){
+    boardFileQuery=event.target.value;
+    document.querySelector('#board-file-results').innerHTML=boardDocumentList();
+    return;
+  }
   if(event.target.form?.id==='mpe-form') event.target.form.dataset.dirty='true';
   if(event.target.matches('[data-compact-date]')){
     delete event.target.dataset.selectDate;

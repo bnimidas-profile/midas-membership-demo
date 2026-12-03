@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 let data = { reports: {}, selected: "", order: [], excluded: [] };
+let canEdit = false;
 const labels = [
   "출석",
   "리퍼럴",
@@ -51,11 +52,41 @@ const status = (s, b = false) => {
   $("status").textContent = s;
   $("status").className = "status" + (b ? " error" : "");
 };
+const searchableName = (name) => name.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+function renderScoreSearch() {
+  const keyword = searchableName($("scoreName").value);
+  $("calculator").classList.toggle("traffic-searching", Boolean(keyword));
+  $("scoreResults").hidden = !keyword;
+  if (!keyword) {
+    $("scoreMatches").replaceChildren();
+    $("scoreResultsCount").textContent = "";
+    return;
+  }
+  const scope = $("scoreMonth").value;
+  const months = scope ? [scope] : Object.keys(data.reports).sort().reverse();
+  const matches = months.flatMap((key) =>
+    (data.reports[key]?.rows || []).filter((row) => searchableName(row.name).includes(keyword))
+      .map((row) => ({ key, row })),
+  );
+  $("scoreResultsCount").textContent = matches.length ? matches.length + "건" : "일치하는 기록이 없습니다.";
+  $("scoreMatches").innerHTML = matches.map(({ key, row }) => `<article class="score-search-result">
+    <div class="score-search-title"><b>${esc(row.name)} · ${fmt(key)}</b>
+      <strong class="${cls(row.total)}">총 ${row.total}점</strong></div>
+    <dl class="score-breakdown">${labels.map((label, index) =>
+      `<div><dt>${label}</dt><dd>${row.scores[index]}점</dd></div>`).join("")}</dl>
+  </article>`).join("");
+}
 function render() {
   const report = document.querySelector(".report");
   report.hidden = !data.selected;
-  for (const id of ["history", "sort", "save", "print"])
+  for (const id of ["history", "sort", "save", "print", "scoreName", "scoreMonth"])
     $(id).disabled = !data.selected;
+  const months = Object.keys(data.reports).sort().reverse();
+  const scope = $("scoreMonth").value;
+  $("scoreMonth").innerHTML = '<option value="">전체 월</option>' +
+    months.map((key) => `<option value="${key}">${fmt(key)}</option>`).join("");
+  $("scoreMonth").value = months.includes(scope) ? scope : "";
+  renderScoreSearch();
   if (!data.selected) return;
   let r = data.reports[data.selected],
     prev = data.reports[month(data.selected, -1)],
@@ -75,9 +106,7 @@ function render() {
     );
   if (mode === "rank") rows.sort((a, b) => a.rank - b.rank);
   if (mode === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  $("history").innerHTML = Object.keys(data.reports)
-    .sort()
-    .reverse()
+  $("history").innerHTML = months
     .map(
       (k) =>
         `<option value="${esc(k)}" ${k === data.selected ? "selected" : ""}>${fmt(k)} 배포</option>`,
@@ -310,8 +339,7 @@ function checkedSnapshot(snapshot) {
     throw Error("트래픽라이트 보고서 형식을 확인해 주세요.");
   }
   const entries = Object.entries(snapshot.reports);
-  if (!entries.length || entries.length > 60)
-    throw Error("보고서는 1~60개월까지 불러올 수 있습니다.");
+  if (!entries.length) throw Error("불러올 월별 보고서가 없습니다.");
   const reports = Object.fromEntries(
     entries.map(([key, report]) => {
       if (
@@ -413,6 +441,7 @@ async function importSnapshotFile() {
   );
 }
 $("importSnapshot").onclick = async () => {
+  if (!canEdit) return;
   try {
     await importSnapshotFile();
   } catch (error) {
@@ -422,6 +451,7 @@ $("importSnapshot").onclick = async () => {
   }
 };
 $("import").onclick = async () => {
+  if (!canEdit) return;
   const file = $("xlsx").files[0],
     sourceMonth = $("sourceMonth").value;
   if (!file || !monthFormat.test(sourceMonth)) {
@@ -469,9 +499,12 @@ $("import").onclick = async () => {
 };
 $("history").onchange = () => {
   data.selected = $("history").value;
+  $("scoreName").value = "";
   render();
 };
 $("sort").onchange = render;
+$("scoreName").oninput = renderScoreSearch;
+$("scoreMonth").onchange = renderScoreSearch;
 $("print").onclick = () => window.print();
 $("save").onclick = async () => {
   try {
@@ -493,6 +526,8 @@ $("save").onclick = async () => {
       checkedSnapshot(data),
     ).replace(/</g, "\\u003c");
     clone.querySelector("#status").textContent = "";
+    clone.querySelector("#scoreName").removeAttribute("value");
+    clone.querySelector("#scoreMatches").replaceChildren();
     clone.dataset.standalone = "true";
     clone.classList.remove("traffic-embedded");
     const url = URL.createObjectURL(
@@ -511,7 +546,9 @@ $("save").onclick = async () => {
   }
 };
 window.midasTraffic = {
-  open(snapshot) {
+  open(snapshot, editable = false) {
+    canEdit = editable;
+    document.querySelectorAll("[data-traffic-editor]").forEach((control) => { control.hidden = !editable; });
     if (snapshot) setSnapshot(snapshot);
     else {
       const now = new Date();
@@ -525,4 +562,4 @@ window.midasTraffic = {
   status,
 };
 if (document.documentElement.dataset.standalone === "true")
-  window.midasTraffic.open(JSON.parse($("initial").textContent));
+  window.midasTraffic.open(JSON.parse($("initial").textContent), true);
