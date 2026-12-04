@@ -68,6 +68,7 @@ export function orderedMembers(state){
     a.id.localeCompare(b.id,'en',{numeric:true}));
 }
 export const isWithdrawn=status=>status==='탈회'||status==='탈퇴';
+export const currentMembers=state=>live(state.members).filter(member=>member.status==='활동'||member.status==='병가');
 export const isWithdrawalTransition=(before,after)=>
   Boolean(before&&!before.deleted&&!after.deleted&&!isWithdrawn(before.status)&&isWithdrawn(after.status));
 export function withdrawalVisit(state,member,date){
@@ -155,7 +156,7 @@ export function calendarDays(state,month){
 }
 const committeeRole=member=>String(member.chapterRole||'').replace(/\s+/g,'');
 export function meetingParticipants(state){
-  return live(state.members).filter(member=>member.status==='활동'&&
+  return currentMembers(state).filter(member=>
     ['부의장','멤버십','멤버십위원','멤버십위원장'].includes(committeeRole(member)));
 }
 
@@ -207,7 +208,7 @@ export function renewalGroups(state,today=localDate()){
     shiftCalendarMonth(month,offset),['current','one','two','three'][index],
   ]));
   const groups={current:[],one:[],two:[],three:[],expired:[]};
-  const members=live(state.members).filter(row=>row.status==='활동')
+  const members=currentMembers(state)
     .map(member=>({member,schedule:renewalSchedule(member,today)}))
     .filter(({schedule})=>schedule.month)
     .sort((a,b)=>a.schedule.expiry.localeCompare(b.schedule.expiry,'en')||a.member.name.localeCompare(b.member.name,'ko'));
@@ -228,7 +229,7 @@ export function attendanceFor(state,date,member) {
   if (proxy) return {...row,status:'대리인',proxy:proxy.name};
   return row || {status:leave?'병가':'미확인'};
 }
-export function attendanceTotals(state,date,members=live(state.members).filter(row=>row.status==='활동')) {
+export function attendanceTotals(state,date,members=currentMembers(state)) {
   const counts = Object.fromEntries(statuses.map(status=>[status,0]));
   let both = 0;
   for (const member of members) {
@@ -239,7 +240,7 @@ export function attendanceTotals(state,date,members=live(state.members).filter(r
   return {counts,both,total:members.length};
 }
 export function attendanceReport(state,date) {
-  const members=live(state.members).filter(row=>row.status==='활동');
+  const members=currentMembers(state);
   const {counts,total}=attendanceTotals(state,date,members);
   const names=Object.fromEntries(statuses.map(status=>[status,[]]));
   for(const member of members){

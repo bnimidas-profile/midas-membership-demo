@@ -1,7 +1,7 @@
-import {chapterRoster,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberColors,workbookChanges} from './model.js?v=c296bc10b9bc';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=c296bc10b9bc';
-import {openStore} from './storage.js?v=c296bc10b9bc';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=c296bc10b9bc';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberColors,workbookChanges} from './model.js?v=1e3629b5dcc6';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=1e3629b5dcc6';
+import {openStore} from './storage.js?v=1e3629b5dcc6';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=1e3629b5dcc6';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -205,12 +205,12 @@ function admissionCounts(month){
 function dashboard(){
   const planned=upcomingMeetingDetails(state);
   const date=planned.date;
-  const members=live(state.members).filter(row=>row.status==='활동');
+  const members=currentMembers(state);
   const board=boardTasks();
   const renewals=renewalGroups(state);
   const renewalCounts=upcomingRenewalBands.map(([key,label])=>[label,renewals[key].length]);
   const metrics=[
-    ['members','BNI 전체 멤버',members.length,'명','♙','활동 멤버 기준'],
+    ['members','BNI 전체 멤버',members.length,'명','♙','활동·병가 멤버 기준'],
     ['admissions',admissionsTitle,admissionCounts(localDate().slice(0,7)),'건','＋','이번 달'],
     ['renewals','갱신 대상 멤버',renewalCounts,'명','↻'],
   ];
@@ -592,7 +592,7 @@ function edit(table,id='',defaults={}){
   if(table==='members') updateMemberExpiry(form);
 }
 function attendance(){
-  const members=live(state.members).filter(row=>row.status==='활동');
+  const members=currentMembers(state);
   const {counts}=attendanceTotals(state,meeting,members);
   let content;
   if(attendanceMode==='leave') content=section('병가 신청',listContent('leaves'),btn('＋ 병가 등록','edit:leaves','primary'));
