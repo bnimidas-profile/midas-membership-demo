@@ -42,12 +42,13 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .member-traffic{position:relative;isolation:isolate;display:inline-block}
 .member-traffic::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
-  inset:32% -.15em 22% -.16em;
+  inset:32% -.15em 22% -.03em;
   background:var(--traffic-color);
+  mask-image:linear-gradient(to right,rgb(0 0 0 / .45),#000 24%);
   clip-path:polygon(
-    1% 28%,5% 18%,13% 8%,26% 13%,40% 4%,56% 11%,72% 7%,86% 15%,96% 9%,
+    0 44%,5% 37%,13% 23%,26% 13%,40% 4%,56% 11%,72% 7%,86% 15%,96% 9%,
     99% 24%,98% 40%,100% 49%,99% 74%,96% 87%,85% 84%,71% 94%,55% 87%,
-    38% 95%,25% 89%,13% 96%,5% 87%,0 97%,1% 64%,0 51%
+    38% 95%,25% 89%,13% 80%,5% 68%,0 65%
   );
   transform:rotate(-3deg);
 }
