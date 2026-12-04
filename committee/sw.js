@@ -1,5 +1,5 @@
-const cacheName='midas-shell-1e3629b5dcc6';
-const files=['./','./index.html','./app.js?v=1e3629b5dcc6','./model.js?v=1e3629b5dcc6','./storage.js?v=1e3629b5dcc6','./forms.js?v=1e3629b5dcc6','./media.js?v=1e3629b5dcc6','./style.css?v=1e3629b5dcc6','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
+const cacheName='midas-shell-3fe4a16dec04';
+const files=['./','./index.html','./app.js?v=3fe4a16dec04','./model.js?v=3fe4a16dec04','./storage.js?v=3fe4a16dec04','./forms.js?v=3fe4a16dec04','./media.js?v=3fe4a16dec04','./style.css?v=3fe4a16dec04','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
   await cache.addAll(files);

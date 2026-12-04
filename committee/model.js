@@ -100,7 +100,7 @@ export function trafficArchive(board){
   };
 }
 const trafficName=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
-export function trafficMemberColors(board,members){
+export function trafficMemberScores(board,members){
   const reports=trafficArchive(board).snapshot?.reports||{};
   const latestMonth=Object.keys(reports)
     .filter(month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)&&Array.isArray(reports[month]?.rows)&&reports[month].rows.length)
@@ -115,15 +115,16 @@ export function trafficMemberColors(board,members){
     const name=trafficName(member.name);
     nameCounts.set(name,(nameCounts.get(name)||0)+1);
   }
-  const colors=new Map();
+  const memberScores=new Map();
   for(const member of members){
     const name=trafficName(member.name);
     const score=scores.get(name);
     if(!name||nameCounts.get(name)!==1||!Number.isFinite(score)||score<0||score>100) continue;
-    colors.set(member.id,score>=70?'green':score>=50?'amber':score>=30?'red':'gray');
+    memberScores.set(member.id,score);
   }
-  return colors;
+  return memberScores;
 }
+export const trafficScoreColor=score=>score===undefined?'':score>=70?'green':score>=50?'amber':score>=30?'red':'gray';
 export function chapterSchedule(state){
   return live(state.other).filter(row=>row.kind==='chapter-schedule')
     .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time,'en'));

@@ -1,7 +1,7 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberColors,workbookChanges} from './model.js?v=1e3629b5dcc6';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=1e3629b5dcc6';
-import {openStore} from './storage.js?v=1e3629b5dcc6';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=1e3629b5dcc6';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,workbookChanges} from './model.js?v=3fe4a16dec04';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=3fe4a16dec04';
+import {openStore} from './storage.js?v=3fe4a16dec04';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=3fe4a16dec04';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -9,6 +9,7 @@ let store,state,meeting,query='',boardFileQuery='',mpeMember='',attendanceMode='
 let meetingPinned=false,lastUpcoming,lastMonth,calendarMonth;
 let promptInstall,reportFile,reportUrl,reportRevision=0;
 let toastTimer,mpeSaving=false;
+let memberSort='roster';
 let refreshingShared=false,lastSharedRefresh=0;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptInstall=event;});
 const admin=()=>store.role==='admin';
@@ -263,13 +264,16 @@ function listContent(table){
   const filtered=candidates.filter(row=>[table==='visits'?'':row.name,nameOf(row.member),row.displayNumber,row.company,row.status,table==='admissions'?admissionStatus(row.status):'',row.type,row.date,table==='admissions'?row.approvedOn:'',row.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
   if(table==='meetings'||table==='admissions') return monthlyRecordSections(filtered,table);
   if(table==='visits') filtered.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'en'));
-  const trafficColors=table==='members'?trafficMemberColors(state.board,records):null;
+  const trafficScores=table==='members'?trafficMemberScores(state.board,records):null;
+  if(trafficScores&&memberSort==='score'){
+    filtered.sort((a,b)=>(trafficScores.get(b.id)??-1)-(trafficScores.get(a.id)??-1));
+  }
   return filtered.map(row=>{
     if(table==='members'){
       const badges=memberBadges.filter(([key])=>hasMemberBadge(row,key)).map(([,label,color])=>
         `<span class="member-badge badge-${color}">${label}</span>`).join('');
       const number=row.displayNumber?row.displayNumber+'. ':'';
-      const color=trafficColors.get(row.id);
+      const color=trafficScoreColor(trafficScores.get(row.id));
       const titleMarkup=color?`${e(number)}<span class="member-traffic traffic-${color}">${e(row.name)}</span>`:undefined;
       const work=[row.company,row.specialty].filter(Boolean).join(' · ');
       const details=rowCard(number+row.name,work,'edit:members:'+row.id,statusPill(row.status),badges,titleMarkup);
@@ -382,7 +386,11 @@ function generic(table){
   const create=allMembers||table==='members'&&!admin()?'':btn('＋ 새 기록','edit:'+table,'primary');
   const tabs=renewals?`<div class="tabs">${[['all','전체 기록'],['conditional','조건부 승인'],['members','전체 회원']]
     .map(([filter,label])=>btn(label,'renewal-filter:'+filter,renewalFilter===filter?'selected':'secondary')).join('')}</div>`:'';
-  const records=`<div class="toolbar">${search(allMembers?'멤버 이름 검색':'이름 또는 기록 검색')}${create}</div><div id="results">${allMembers?renewalMemberList():listContent(table)}</div>`;
+  const sort=table==='members'?`<select id="member-sort" class="secondary" aria-label="회원 정렬">
+    <option value="roster">경청표 순서</option>
+    <option value="score" ${memberSort==='score'?'selected':''}>트래픽 점수순</option>
+  </select>`:'';
+  const records=`<div class="toolbar">${search(allMembers?'멤버 이름 검색':'이름 또는 기록 검색')}${sort}${create}</div><div id="results">${allMembers?renewalMemberList():listContent(table)}</div>`;
   return heading(table==='admissions'?admissionsTitle:labelOf(table))+tabs+targets+
     (table==='board'?boardShortcuts()+boardResources()+section('일반 업무',records):renewals&&!allMembers?section('갱신 기록',records):records);
 }
@@ -1429,6 +1437,11 @@ document.addEventListener('input',event=>{
   if(targets) targets.innerHTML=renewalGroupList();
 });
 document.addEventListener('change',event=>{
+  if(event.target.id==='member-sort'){
+    memberSort=event.target.value;
+    document.querySelector('#results').innerHTML=listContent('members');
+    return;
+  }
   if(event.target.matches('#dialog [name=status]')){
     const withdrawal=event.target.form.querySelector('[data-withdrawal-date]');
     if(withdrawal) withdrawal.hidden=!isWithdrawn(event.target.value);

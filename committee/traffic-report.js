@@ -104,6 +104,7 @@ function render() {
         (order.get(a.name) ?? 9999) - (order.get(b.name) ?? 9999) ||
         a.rank - b.rank,
     );
+  if (mode === "score") rows.sort((a, b) => b.total - a.total || a.rank - b.rank);
   if (mode === "rank") rows.sort((a, b) => a.rank - b.rank);
   if (mode === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "ko"));
   $("history").innerHTML = months
