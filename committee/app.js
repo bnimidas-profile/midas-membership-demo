@@ -1,7 +1,7 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,workbookChanges} from './model.js?v=fc76dd348635';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=fc76dd348635';
-import {openStore} from './storage.js?v=fc76dd348635';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=fc76dd348635';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,workbookChanges} from './model.js?v=dcf408ee3ac3';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=dcf408ee3ac3';
+import {openStore} from './storage.js?v=dcf408ee3ac3';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=dcf408ee3ac3';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -305,7 +305,7 @@ function openTrafficCalculator(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=fc76dd348635"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=dcf408ee3ac3"></iframe>`;
 }
 function favoriteAddress(value){
   try {
@@ -1558,7 +1558,10 @@ async function boot(){
     return;
   }
   state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastMonth=localDate().slice(0,7);syncNavigation();
-  setInterval(updateMeetingDate,15000);
+  setInterval(()=>{
+    updateMeetingDate();
+    if(route()==='members') refreshSharedState();
+  },15000);
   if(!store.demo){
     lastSharedRefresh=Date.now();
     window.addEventListener('focus',refreshSharedState);
