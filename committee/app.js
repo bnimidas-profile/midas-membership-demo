@@ -1,7 +1,8 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,workbookChanges} from './model.js?v=dcf408ee3ac3';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=dcf408ee3ac3';
-import {openStore} from './storage.js?v=dcf408ee3ac3';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=dcf408ee3ac3';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=471c71d35851';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=471c71d35851';
+import {openStore} from './storage.js?v=471c71d35851';
+import {listeningEditor,listeningImportChanges,listeningMonth,listeningScreen,listeningWeek,validListeningDate,validListeningMonth} from './listening.js?v=471c71d35851';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=471c71d35851';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -10,13 +11,14 @@ let meetingPinned=false,lastUpcoming,lastMonth,calendarMonth;
 let promptInstall,reportFile,reportUrl,reportRevision=0;
 let toastTimer,mpeSaving=false;
 let memberSort='roster';
+let listeningDate,listeningCalendarMonth;
 let refreshingShared=false,lastSharedRefresh=0;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptInstall=event;});
 const admin=()=>store.role==='admin';
 const nameOf=id=>state.members.find(row=>row.id===id)?.name||'';
 const route=()=>location.hash==='#mpe'||location.hash.startsWith('#renewals/')?'renewals':location.hash.slice(1)||'home';
 function go(id){
-  if(id==='board'&&route()==='traffic'){
+  if(id==='board'&&['traffic','listening'].includes(route())){
     if(window.history.state?.fromTrafficBoard) return window.history.back();
     return location.replace('#board');
   }
@@ -24,7 +26,7 @@ function go(id){
   query='';
   if(id==='renewals') renewalFilter='all';
   render();
-  if(['board','members','renewals','history'].includes(id)) refreshSharedState();
+  if(['board','members','renewals','history','listening'].includes(id)) refreshSharedState();
 }
 function syncNavigation(){
   if(!state) return;
@@ -47,6 +49,7 @@ const search=label=>`<label class="search"><span aria-hidden="true">⌕</span><i
 const dateInput=()=>`<label class="date-field">주간회의 날짜 <input type="date" id="meeting" value="${e(meeting)}"></label>`;
 const visible=()=>config(state).menu.filter(id=>entries.some(([key])=>key===id));
 const canOpen=id=>id==='settings'?admin():id==='traffic'?!store.demo&&visible().includes('board'):
+  id==='listening'?visible().includes('board'):
   ['home','all','alerts','schedule','history'].includes(id)||visible().includes(id);
 function notify(message){
   const toast=document.querySelector('#toast');
@@ -150,7 +153,7 @@ function header(){
   return `<header class="top"><div class="top-inner"><button class="brand" data-action="go:home" aria-label="홈"><img class="brand-icon" src="icon-192.png?v=5" alt="BNI membership" width="54" height="54"><span><strong>미다스챕터</strong><small>멤버십위원회</small></span></button><div class="top-actions"><button class="icon-button bell" data-action="go:alerts" aria-label="알림"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></button> <button class="icon-button" data-action="go:all" aria-label="전체 메뉴">☰</button></div></div></header>`;
 }
 function nav(){
-  const active=route()==='traffic'?'board':route();
+  const active=['traffic','listening'].includes(route())?'board':route();
   return `<nav class="bottom" aria-label="주 메뉴"><div>${[['home','홈','⌂'],['board','업무','▤'],['members','멤버','♙'],['renewals','갱신','↻'],['all','전체','⊞']].filter(([id])=>canOpen(id)).map(([id,label,symbol])=>`<button data-action="go:${id}" ${active===id?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div></nav>`;
 }
 const heading=(title,description='')=>`<div class="page-head"><h1>${title}</h1>${description?`<p>${description}</p>`:''}</div>`;
@@ -176,7 +179,7 @@ function rowCard(title,sub,action,end='',badges='',titleMarkup=e(title)){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${titleMarkup}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const boardDocument='board-document',boardFavorite='board-favorite';
-const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month'].includes(row.kind);
+const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month',listeningWeek,listeningMonth].includes(row.kind);
 const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
 const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
@@ -295,17 +298,54 @@ function boardShortcuts(){
     .map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile'))
     .join('');
   const calculator=canOpen('traffic')?btn(icon('▦')+'트래픽라이트 계산기','traffic-open','menu-tile'):'';
-  return shortcuts||calculator?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}${calculator}</div>`:'';
+  const listening=canOpen('listening')?btn(icon('▤')+'경청표','listening-open','menu-tile'):'';
+  return shortcuts||calculator||listening?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}${calculator}${listening}</div>`:'';
 }
-function openTrafficCalculator(){
-  if(route()!=='board'||!canOpen('traffic')) return;
+function openBoardPage(page){
+  if(route()!=='board'||!canOpen(page)) return;
   window.history.replaceState({...window.history.state,trafficBoard:{query,boardFileQuery,scroll:window.scrollY}},'');
-  window.history.pushState({fromTrafficBoard:true},'','#traffic');
+  window.history.pushState({fromTrafficBoard:true},'','#'+page);
   syncNavigation();
+  if(page==='listening') refreshSharedState();
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=dcf408ee3ac3"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=471c71d35851"></iframe>`;
+}
+const listeningDay=()=>listeningDate||upcomingMeeting(state);
+const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
+function editListening(view,memberId){
+  if(!canOpen('listening')) return;
+  if(view==='member'&&!chapterRoster(state).some(member=>member.id===memberId)) return;
+  const period=['leaders','training'].includes(view)?listeningPeriod():listeningDay();
+  const editor=listeningEditor(state,view,period,memberId,formFields);
+  if(!editor) return;
+  modal(editor.title,editor.body,async form=>{
+    const values=readFields(form,editor.fields);
+    const row=view==='member'?{...editor.row,rosterDetails:{...editor.row.rosterDetails,[memberId]:values}}:{...editor.row,...values};
+    await save([upsert('board',row)]);
+  });
+}
+function importListening(){
+  if(store.demo||!canOpen('listening')) return;
+  modal('기존 경청표 가져오기',
+    '<p>원본 HTML이나 기존 경청표에서 내려받은 JSON을 선택하세요. 앱에 이미 등록된 날짜와 월의 기록은 보존합니다.</p>'+
+    '<label class="field">경청표 파일<input name="listeningFile" type="file" accept=".html,.htm,.json" required></label>',async form=>{
+      const file=form.elements.listeningFile.files[0];
+      if(!file||file.size>2000000) throw Error('2MB 이하의 경청표 파일을 선택하세요.');
+      const source=await file.text();
+      const html=/\.html?$/i.test(file.name);
+      const contents=html?/<script\b[^>]*\bid=["']seed["'][^>]*>([\s\S]*?)<\/script\s*>/i.exec(source)?.[1]:source;
+      let backup;
+      try {backup=JSON.parse(contents);} catch {throw Error('경청표 원본 또는 JSON 백업의 형식을 확인하세요.');}
+      const changes=listeningImportChanges(state,backup);
+      if(!changes.length){notify('가져올 새 기록이 없습니다.');return;}
+      const latest=changes.filter(change=>change.row.kind===listeningWeek).map(change=>change.row.date).sort().at(-1);
+      await save(changes,{refresh:false});
+      if(latest){listeningDate=latest;listeningCalendarMonth=latest.slice(0,7);}
+      render();
+      notify('경청표를 가져왔습니다.');
+    },'가져오기');
 }
 function favoriteAddress(value){
   try {
@@ -1066,6 +1106,7 @@ function render(){
   if(!canOpen(id)) body=heading('메뉴를 열 수 없습니다.')+btn('홈으로','go:home');
   else if(id==='home') body=dashboard();
   else if(id==='traffic') body=trafficCalculator();
+  else if(id==='listening') body=listeningScreen(state,listeningDay(),listeningPeriod(),{section,btn,empty,shared:!store.demo});
   else if(id==='all') body=allMenus();
   else if(id==='attendance') body=attendance();
   else if(id==='schedule') body=schedule();
@@ -1074,7 +1115,7 @@ function render(){
   else if(id==='settings') body=settings();
   else if(id==='alerts') body=heading('긴급 확인 사항')+(urgent().map(row=>rowCard(row.name,row.due||row.date||'','edit:'+(state.issues.includes(row)?'issues':'board')+':'+row.id,statusPill(row.status))).join('')||empty('긴급 확인 사항이 없습니다.'));
   else body=generic(id);
-  app.innerHTML=header()+`<main id="main"${id==='traffic'?' class="traffic-main"':''}>${body}</main>`+nav();
+  app.innerHTML=header()+`<main id="main"${['traffic','listening'].includes(id)?' class="'+id+'-main"':''}>${body}</main>`+nav();
 }
 async function updateReport(date){
   clearReport();
@@ -1178,7 +1219,14 @@ async function action(value){
   const [type,a,b]=value.split(':');
   if(type==='go'){if(state) return go(a);return;}
   if(!state && !['login','logout'].includes(type)) return;
-  if(type==='traffic-open') return openTrafficCalculator();
+  if(type==='traffic-open') return openBoardPage('traffic');
+  if(type==='listening-open') return openBoardPage('listening');
+  if(type==='listening-edit') return editListening(a,b);
+  if(type==='listening-import') return importListening();
+  if(type==='listening-print'&&route()==='listening') return window.print();
+  if(type==='listening-guest'&&route()==='listening'&&visitorTypes[a]){
+    return edit('visitors','',{date:listeningDay(),type:visitorTypes[a]});
+  }
   if(type==='traffic-back'&&route()==='traffic') return go('board');
   if(type==='board-file-add') return addBoardFile();
   if(type==='board-link-edit') return editBoardFavorite(a);
@@ -1437,6 +1485,18 @@ document.addEventListener('input',event=>{
   if(targets) targets.innerHTML=renewalGroupList();
 });
 document.addEventListener('change',event=>{
+  if(['listening-date','listening-history'].includes(event.target.id)){
+    if(validListeningDate(event.target.value)){
+      listeningDate=event.target.value;
+      listeningCalendarMonth=listeningDate.slice(0,7);
+      render();
+    }
+    return;
+  }
+  if(event.target.id==='listening-month'){
+    if(validListeningMonth(event.target.value)){listeningCalendarMonth=event.target.value;render();}
+    return;
+  }
   if(event.target.id==='member-sort'){
     memberSort=event.target.value;
     document.querySelector('#results').innerHTML=listContent('members');
@@ -1549,7 +1609,7 @@ document.addEventListener('submit',async event=>{
 });
 window.addEventListener('hashchange',()=>{
   syncNavigation();
-  if(['board','history','members','renewals'].includes(route())&&!mpeMember) refreshSharedState();
+  if(['board','history','members','renewals','listening'].includes(route())&&!mpeMember) refreshSharedState();
 });
 async function boot(){
   store=await openStore();
@@ -1560,7 +1620,7 @@ async function boot(){
   state=store.state;meeting=lastUpcoming=upcomingMeeting(state);lastMonth=localDate().slice(0,7);syncNavigation();
   setInterval(()=>{
     updateMeetingDate();
-    if(route()==='members') refreshSharedState();
+    if(['members','listening'].includes(route())) refreshSharedState();
   },15000);
   if(!store.demo){
     lastSharedRefresh=Date.now();

@@ -100,13 +100,18 @@ export function trafficArchive(board){
   };
 }
 const trafficName=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+export function trafficMonths(reports){
+  return Object.keys(reports)
+    .filter(month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)&&Array.isArray(reports[month]?.rows)&&reports[month].rows.length)
+    .sort();
+}
 export function trafficMemberScores(board,members){
   const reports=trafficArchive(board).snapshot?.reports||{};
-  const latestMonth=Object.keys(reports)
-    .filter(month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)&&Array.isArray(reports[month]?.rows)&&reports[month].rows.length)
-    .sort().at(-1);
+  return matchTrafficScores(reports[trafficMonths(reports).at(-1)]?.rows||[],members);
+}
+export function matchTrafficScores(rows,members){
   const scores=new Map();
-  for(const row of reports[latestMonth]?.rows||[]){
+  for(const row of rows){
     const name=trafficName(row?.name);
     if(name) scores.set(name,scores.has(name)?null:row.total);
   }

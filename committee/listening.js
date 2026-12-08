@@ -1,0 +1,201 @@
+import {chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=471c71d35851';
+import {escape as e} from './forms.js?v=471c71d35851';
+
+export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
+export const listeningWeek='listening-sheet-week';
+export const listeningMonth='listening-sheet-month';
+export const listeningId=(kind,period)=>kind+'-'+period;
+export const listeningRecord=(state,kind,period)=>live(state.board).find(row=>row.id===listeningId(kind,period)&&row.kind===kind);
+const normalize=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+const colors={green:'그린라이트',amber:'앰버',red:'레드',gray:'그레이'};
+export const validListeningMonth=value=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value);
+export function validListeningDate(value){
+  if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+export function listeningTraffic(state,members,through){
+  const reports=trafficArchive(state.board).snapshot?.reports||{};
+  const months=trafficMonths(reports).filter(month=>!through||month<=through);
+  const progress=new Map(members.map(member=>[member.id,{club:Boolean(member.greenClub),above:0,below:0,score:undefined}]));
+  let previous='';
+  for(const month of months){
+    const adjacent=previous&&shiftCalendarMonth(previous,1)===month;
+    const scores=matchTrafficScores(reports[month].rows,members);
+    for(const [id,row] of progress){
+      const score=scores.get(id);
+      row.above=score>=70?(adjacent?row.above:0)+1:0;
+      row.below=score<70?(adjacent?row.below:0)+1:0;
+      if(row.club&&row.below===3) row.club=false;
+      if(!row.club&&row.above===6) row.club=true;
+      row.score=score;
+    }
+    previous=month;
+  }
+  return {reportMonth:months.at(-1),progress};
+}
+
+const textField=(key,label,type='textarea')=>({key,label,type});
+const presentationFields=[['name','발표자'],['date','발표일'],['field','전문분야'],['customer','핵심고객'],['visitor','희망 비지터']];
+const featureTitle=index=>index===0?'이번 주 피처':'예정 피처 '+index;
+const featureFields=index=>presentationFields.map(([key,label])=>textField('feature'+index+key,label,'text'));
+const weeklyFields=[
+  textField('term','기수·표제','text'),textField('meta','챕터 안내'),textField('note','네트워킹 메모'),
+  textField('goals','챕터 목표'),textField('mvp','이달의 MVP'),textField('mentors','멘토 배정'),
+  textField('renewals','갱신 안내'),textField('renewNote','갱신 메모'),textField('notice','공지'),
+  textField('contribution','기여 및 소개'),
+];
+const guestKeys={비지터:'visitorLines',참관인:'observerLines',대리인:'substituteLines'};
+const guestFields=visitorTypes.map(type=>textField(guestKeys[type],type+' 추가 명단'));
+const leadersFields=[textField('leaders','네트워킹 리더 · 한 줄에 한 명')];
+const trainingFields=[textField('training','교육 일정 · 한 줄에 한 건')];
+const memberFields=[textField('phone','연락처','text'),textField('memo','찾는 소개 / 메모')];
+
+const lines=value=>String(value??'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+const paragraphs=value=>lines(value).map(line=>'<p>'+e(line)+'</p>').join('');
+const cell=value=>'<td>'+e(value??'')+'</td>';
+const featureIndexes=[0,1,2];
+const block=(title,items)=>'<fieldset><legend>'+title+'</legend>'+items+'</fieldset>';
+const detailsFor=(week,id)=>week.rosterDetails?.[id]||{};
+export function listeningEditor(state,view,period,memberId,formFields){
+  const monthly=['leaders','training'].includes(view);
+  const kind=monthly?listeningMonth:listeningWeek;
+  const row=listeningRecord(state,kind,period)||{id:listeningId(kind,period),kind,name:'경청표 '+period,[monthly?'month':'date']:period};
+  const fields={weekly:weeklyFields,guests:guestFields,leaders:leadersFields,training:trainingFields,member:memberFields}[view];
+  if(!fields&&view!=='features') return;
+  const title={weekly:'주간 브리핑 수정',guests:'추가 방문자 명단 수정',leaders:'네트워킹 리더 수정',
+    training:'교육 일정 수정',member:'회원 경청표 정보 수정',features:'피처 프레젠테이션 수정'}[view];
+  const body=view==='features'?featureIndexes.map(index=>block(featureTitle(index),formFields(featureFields(index),row,state))).join('')
+    :formFields(fields,view==='member'?detailsFor(row,memberId):row,state);
+  return {row,title,fields:fields||featureIndexes.flatMap(featureFields),body:
+    (view==='training'?'<p class="muted">공식 교육 일정을 확인하고 날짜와 교육명을 입력하세요.</p>':'')+body};
+}
+
+function guestsFor(state,week,date,type){
+  const current=live(state.visitors).filter(visitor=>visitor.date===date&&visitor.type===type&&visitor.status!=='불참');
+  const names=new Set(current.map(visitor=>normalize(visitor.name)));
+  const extra=lines(week[guestKeys[type]]).filter(line=>!names.has(normalize(line.split(' · ')[0])));
+  return {current,extra};
+}
+function memberRows(state,week,date,ui){
+  const members=chapterRoster(state);
+  const todayMonth=localDate().slice(0,7);
+  const month=date.slice(0,7);
+  const {reportMonth,progress}=listeningTraffic(state,members,month<todayMonth?month:'');
+  const counts=members.filter(member=>progress.get(member.id).club).length;
+  const rows=members.map(member=>{
+    const {club,above,below,score}=progress.get(member.id);
+    const color=trafficScoreColor(score);
+    const detail=detailsFor(week,member.id);
+    const status=club?'그린클럽'+(below?' · 70점 미만 '+below+'개월':'')
+      :above?'그린라이트 · '+above+'/6개월':colors[color]||'점수 미등록';
+    const name='<span'+(color?' class="member-traffic traffic-'+color+'"':'')+'>'+e(member.name)+'</span>';
+    return '<tr>'+cell(member.displayNumber)+
+      '<td>'+name+ui.btn('수정','listening-edit:member:'+member.id,'text-button listening-controls')+'</td>'+
+      [member.chapterRole,member.renewalMonth,member.company,member.specialty,detail.phone||member.phone,status,
+       score,detail.memo].map(cell).join('')+'</tr>';
+  }).join('');
+  const heading='미다스 멤버 명단';
+  return ui.section(heading,'<p class="muted">전체 '+members.length+'명 · 그린클럽 '+counts+'명 · '+
+    (reportMonth?e(reportMonth)+' 트래픽라이트 적용':'공용 트래픽라이트 보고서 없음')+'</p>'+
+    '<p class="muted">그린클럽 진입은 6개월 연속 70점 이상, 유지 자격 상실은 3개월 연속 70점 미만입니다.</p>'+
+    '<div class="listening-table"><table><thead><tr>'+
+    ['번호','성명','챕터 직무','갱신월','회사명','전문분야','연락처','그린 유지','점수','찾는 소개 / 메모']
+      .map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>');
+}
+function weeklyGuests(state,week,date,ui){
+  return ui.section('주간 방문자','<div class="listening-grid">'+visitorTypes.map((type,index)=>{
+    const {current,extra}=guestsFor(state,week,date,type);
+    const guests=current.map(row=>{
+      const detail=[row.company,row.specialty,row.notes].filter(Boolean).join(' · ');
+      return '<li><strong>'+e(row.name)+'</strong>'+(detail?'<span>'+e(detail)+'</span>':'')+
+        ui.btn('수정','edit:visitors:'+row.id,'text-button listening-controls')+'</li>';
+    }).join('')+extra.map(line=>'<li>'+e(line)+'</li>').join('');
+    return '<div class="panel listening-card"><h3>'+type+'</h3>'+
+      (guests?'<ul>'+guests+'</ul>':ui.empty('등록된 명단이 없습니다.'))+
+      ui.btn('＋ '+type+' 등록','listening-guest:'+index,'secondary listening-controls')+'</div>';
+  }).join('')+'</div>',ui.btn('추가 명단 수정','listening-edit:guests','secondary listening-controls'));
+}
+function features(week,ui){
+  return ui.section('피처 프레젠테이션','<div class="listening-grid">'+featureIndexes.map(index=>{
+    const presentations=featureFields(index).filter(field=>week[field.key]);
+    return '<div class="panel listening-card"><h3>'+featureTitle(index)+'</h3>'+
+      (presentations.length?'<dl>'+presentations.map(field=>'<dt>'+field.label+'</dt><dd>'+e(week[field.key])+'</dd>').join('')+'</dl>'
+        :ui.empty('발표 일정이 없습니다.'))+'</div>';
+  }).join('')+'</div>',ui.btn('피처 수정','listening-edit:features','secondary listening-controls'));
+}
+export function listeningScreen(state,date,month,ui){
+  const week=listeningRecord(state,listeningWeek,date)||{};
+  const monthData=listeningRecord(state,listeningMonth,month)||{};
+  const updates=live(state.board).filter(row=>row.kind===listeningWeek).map(row=>row.date).filter(validListeningDate).sort().reverse();
+  const weeklyDetails=weeklyFields.filter(field=>!['term','meta','note'].includes(field.key)&&week[field.key]);
+  const history='<label class="field listening-controls">주간 기록<select id="listening-history"><option value="">날짜 선택</option>'+
+    [...new Set([date,...updates])].sort().reverse().map(day=>'<option'+(day===date?' selected':'')+'>'+e(day)+'</option>').join('')+'</select></label>';
+  return '<div class="listening-head">'+
+    '<div class="toolbar listening-controls">'+ui.btn('← 업무보드','go:board','text-button')+
+    ui.btn('인쇄 / PDF 저장','listening-print')+
+    (ui.shared?ui.btn('기존 경청표 가져오기','listening-import'):'')+'</div>'+
+    '<h1>MIDAS 경청표</h1><p>'+e(date)+(week.term?' · '+e(week.term):'')+'</p>'+paragraphs(week.meta)+
+    '<div class="toolbar listening-controls"><label class="field">회의 날짜<input id="listening-date" type="date" value="'+e(date)+'"></label>'+history+'</div></div>'+
+    memberRows(state,week,date,ui)+weeklyGuests(state,week,date,ui)+features(week,ui)+
+    ui.section('주간 브리핑','<div class="panel listening-card">'+(week.note?'<h3>네트워킹 메모</h3>'+paragraphs(week.note):'')+
+      (weeklyDetails.length?weeklyDetails.map(field=>'<h3>'+field.label+'</h3>'+paragraphs(week[field.key])).join(''):
+        !week.note?ui.empty('등록된 브리핑이 없습니다.'):'')+'</div>',
+      ui.btn('브리핑 수정','listening-edit:weekly','secondary listening-controls'))+
+    '<div class="toolbar listening-controls"><label class="field">리더·교육 일정 월<input id="listening-month" type="month" value="'+e(month)+'"></label></div>'+
+    ui.section(e(month)+' 네트워킹 리더','<div class="panel listening-card">'+(paragraphs(monthData.leaders)||ui.empty('등록된 리더가 없습니다.'))+'</div>',
+      ui.btn('리더 수정','listening-edit:leaders','secondary listening-controls'))+
+    ui.section(e(month)+' 교육 일정','<div class="panel listening-card">'+(paragraphs(monthData.training)||ui.empty('등록된 교육 일정이 없습니다.'))+'</div>',
+      '<div class="toolbar listening-controls"><a href="'+trainingSource+'" target="_blank" rel="noopener noreferrer">공식 교육 일정 ↗</a>'+
+      ui.btn('교육 일정 수정','listening-edit:training')+'</div>');
+}
+
+function importedText(value){
+  return typeof value==='string'?value.trim().slice(0,4000):'';
+}
+function importedLines(items){
+  if(!Array.isArray(items)) return '';
+  return items.map(item=>Array.isArray(item)?item.map(importedText).filter(Boolean).join(' · '):importedText(item)).filter(Boolean).join('\n');
+}
+export function listeningImportChanges(state,backup){
+  const records=backup?.version===1?Object.values(backup.records||{}):[backup];
+  if(!records.length||records.length>100||records.some(row=>!row||!validListeningDate(row.date)||!Array.isArray(row.members))){
+    throw Error('기존 경청표 HTML 또는 경청표 JSON 백업을 선택하세요.');
+  }
+  const memberIds=new Map();
+  for(const member of chapterRoster(state)){
+    const key=normalize(member.name);
+    memberIds.set(key,memberIds.has(key)?null:member.id);
+  }
+  const next=new Map();
+  for(const source of records.sort((a,b)=>a.date.localeCompare(b.date))){
+    const date=source.date;
+    const week={id:listeningId(listeningWeek,date),kind:listeningWeek,name:'경청표 '+date,date};
+    for(const {key} of weeklyFields) week[key]=Array.isArray(source[key])?importedLines(source[key]):importedText(source[key]);
+    week.rosterDetails=Object.fromEntries(source.members.filter(member=>memberIds.get(normalize(member?.name)))
+      .map(member=>[memberIds.get(normalize(member.name)),{phone:importedText(member.phone),memo:importedText(member.memo)}]));
+    week.visitorLines=importedLines(source.visitors);
+    const substitutes=Array.isArray(source.substitutes)?source.substitutes.filter(Array.isArray):[];
+    week.observerLines=importedLines(substitutes.filter(row=>row.some(value=>typeof value==='string'&&value.includes('참관'))));
+    week.substituteLines=importedLines(substitutes.filter(row=>!row.some(value=>typeof value==='string'&&value.includes('참관'))));
+    for(const index of featureIndexes){
+      for(const [key] of presentationFields) week['feature'+index+key]=importedText(source.features?.[index]?.[key]);
+    }
+    next.set(week.id,week);
+    const month=date.slice(0,7);
+    const monthRow={id:listeningId(listeningMonth,month),kind:listeningMonth,name:'경청표 '+month,month};
+    const monthData=next.get(monthRow.id)||monthRow;
+    const leaders=importedLines(source.leaders);
+    if(leaders) next.set(monthRow.id,{...monthData,leaders});
+    if(!validListeningMonth(source.calendarMonth)||!source.events||typeof source.events!=='object') continue;
+    const trainingMonth=source.calendarMonth;
+    const trainingId=listeningId(listeningMonth,trainingMonth);
+    const training=Object.entries(source.events).map(([day,value])=>[trainingMonth+'-'+day.padStart(2,'0'),importedText(value)])
+      .filter(([eventDate,value])=>validListeningDate(eventDate)&&value)
+      .map(([eventDate,value])=>eventDate+' '+value).sort().join('\n');
+    if(training) next.set(trainingId,{id:trainingId,kind:listeningMonth,name:'경청표 '+trainingMonth,month:trainingMonth,
+      ...next.get(trainingId),training});
+  }
+  const existing=new Set(state.board.map(row=>row.id));
+  return [...next.values()].filter(row=>!existing.has(row.id)).map(row=>({table:'board',row}));
+}
