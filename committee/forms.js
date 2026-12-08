@@ -1,4 +1,4 @@
-import {visitorTypes,statuses,live} from './model.js?v=ace50764291d';
+import {visitorTypes,statuses,live} from './model.js?v=17b45de7b631';
 const f=(key,label,type='text',options)=>({key,label,type,options});
 const name=(label='제목')=>f('name',label);
 const date=(label='날짜')=>f('date',label,'date');

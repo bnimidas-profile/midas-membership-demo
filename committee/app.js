@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=ace50764291d';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=ace50764291d';
-import {openStore} from './storage.js?v=ace50764291d';
-import {listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningWeek,replaceTrainingDay,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=ace50764291d';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=ace50764291d';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=ace50764291d';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=17b45de7b631';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=17b45de7b631';
+import {openStore} from './storage.js?v=17b45de7b631';
+import {contactBook,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningWeek,replaceTrainingDay,setListeningContacts,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=17b45de7b631';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=17b45de7b631';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=17b45de7b631';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -181,7 +181,7 @@ function rowCard(title,sub,action,end='',badges='',titleMarkup=e(title)){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${titleMarkup}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const boardDocument='board-document',boardFavorite='board-favorite';
-const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month',listeningWeek,listeningMonth].includes(row.kind);
+const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month',listeningWeek,listeningMonth,listeningContacts].includes(row.kind);
 const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
 const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=ace50764291d"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=17b45de7b631"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -355,8 +355,20 @@ function editListening(view,memberId){
       const training=replaceTrainingDay(editor.row.training,memberId,values.dayTraining);
       return save([upsert('board',{...editor.row,training})]);
     }
-    const row=view==='member'?{...editor.row,rosterDetails:{...editor.row.rosterDetails,[memberId]:values}}:{...editor.row,...values};
-    await save([upsert('board',row)]);
+    if(view==='member'){
+      const {phone,memo}=values;
+      const changes=[];
+      if(memo!==(editor.formValues.memo||'')){
+        const rosterDetails={...editor.row.rosterDetails,[memberId]:{...editor.row.rosterDetails?.[memberId],memo}};
+        changes.push(upsert('board',{...editor.row,rosterDetails}));
+      }
+      if(phone!==editor.formValues.phone){
+        changes.push(upsert('board',setListeningContacts(contactBook(state),{[memberId]:phone})));
+      }
+      if(changes.length) await save(changes);
+      return;
+    }
+    await save([upsert('board',{...editor.row,...values})]);
   });
 }
 function showListeningTrainingDay(date){
@@ -373,7 +385,7 @@ function importListening(){
   if(store.demo||!canOpen('listening')) return;
   modal('기존 경청표 가져오기',
     '<p>원본 HTML이나 기존 경청표에서 내려받은 JSON을 선택하세요. 2장만 반영하면 파일에 내용이 있는 항목과 교육 날짜를 갱신합니다.</p>'+
-    '<label class="field">가져올 내용<select name="listeningImportMode"><option value="all">전체 가져오기 · 새 기록만</option><option value="second">2장 내용만 반영</option></select></label>'+
+    '<label class="field">가져올 내용<select name="listeningImportMode"><option value="all">전체 가져오기 · 새 기록만</option><option value="second">2장 내용만 반영</option><option value="contacts">회원 연락처만 반영</option></select></label>'+
     '<label class="field">경청표 파일<input name="listeningFile" type="file" accept=".html,.htm,.json" required></label>',async form=>{
       const file=form.elements.listeningFile.files[0];
       if(!file||file.size>2000000) throw Error('2MB 이하의 경청표 파일을 선택하세요.');
@@ -382,7 +394,16 @@ function importListening(){
       const contents=html?/<script\b[^>]*\bid=["']seed["'][^>]*>([\s\S]*?)<\/script\s*>/i.exec(source)?.[1]:source;
       let backup;
       try {backup=JSON.parse(contents);} catch {throw Error('경청표 원본 또는 JSON 백업의 형식을 확인하세요.');}
-      const secondPageOnly=form.elements.listeningImportMode.value==='second';
+      const mode=form.elements.listeningImportMode.value;
+      if(mode==='contacts'){
+        const {row,matched,unmatched}=listeningContactImport(state,backup);
+        if(!matched) throw Error('현재 회원 명단과 이름이 일치하는 연락처가 없습니다.');
+        if(row) await save([upsert('board',row)]);
+        const skipped=unmatched?' · 이름 확인 필요 '+unmatched+'명':'';
+        notify('연락처 '+matched+'명 확인'+skipped);
+        return;
+      }
+      const secondPageOnly=mode==='second';
       const changes=listeningImportChanges(state,backup,{secondPageOnly});
       if(!changes.length){notify('새로 반영할 내용이 없습니다.');return;}
       const briefing=secondPageOnly?(backup.version===1?Object.values(backup.records):[backup])

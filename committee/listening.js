@@ -1,9 +1,10 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=ace50764291d';
-import {escape as e} from './forms.js?v=ace50764291d';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=17b45de7b631';
+import {escape as e} from './forms.js?v=17b45de7b631';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 export const listeningWeek='listening-sheet-week';
 export const listeningMonth='listening-sheet-month';
+export const listeningContacts='listening-sheet-contacts';
 export const listeningId=(kind,period)=>kind+'-'+period;
 export const listeningRecord=(state,kind,period)=>live(state.board).find(row=>row.id===listeningId(kind,period)&&row.kind===kind);
 const normalize=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
@@ -50,7 +51,7 @@ const guestFields=visitorTypes.map(type=>textField(guestKeys[type],type+' 추가
 const leadersFields=[textField('leaders','네트워킹 리더 · 한 줄에 한 명')];
 const trainingFields=[textField('training','교육 일정 · 한 줄에 한 건')];
 const trainingDayFields=[textField('dayTraining','시간 · 교육명 (한 줄에 한 건)')];
-const memberFields=[textField('phone','연락처','text'),textField('memo','찾는 소개 / 메모')];
+const memberFields=[textField('phone','연락처','tel'),textField('memo','찾는 소개 / 메모')];
 
 const lines=value=>String(value??'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
 const paragraphs=value=>lines(value).map(line=>'<p>'+e(line)+'</p>').join('');
@@ -58,6 +59,10 @@ const cell=value=>'<td>'+e(value??'')+'</td>';
 const featureIndexes=[0,1,2];
 const block=(title,items)=>'<fieldset><legend>'+title+'</legend>'+items+'</fieldset>';
 const detailsFor=(week,id)=>week.rosterDetails?.[id]||{};
+export const contactBook=state=>live(state.board).find(row=>row.id===listeningContacts&&row.kind===listeningContacts)||
+  {id:listeningContacts,kind:listeningContacts,name:'경청표 회원 연락처',contacts:{}};
+const memberContact=(contacts,member,detail)=>contacts[member.id]??(detail.phone||member.phone||'');
+export const setListeningContacts=(book,contacts)=>({...book,contacts:{...book.contacts,...contacts}});
 export function trainingSchedule(value,month){
   const days=new Map();
   const undated=[];
@@ -85,11 +90,13 @@ export function listeningEditor(state,view,period,memberId,formFields){
   if(!fields&&view!=='features') return;
   const title={weekly:'주간 브리핑 수정',guests:'추가 방문자 명단 수정',leaders:'네트워킹 리더 수정',
     training:'교육 일정 일괄 수정','training-day':memberId+' 교육 일정',member:'회원 경청표 정보 수정',features:'피처 프레젠테이션 수정'}[view];
-  const formValues=view==='member'?detailsFor(row,memberId):view==='training-day'?
+  const details=detailsFor(row,memberId);
+  const member=view==='member'?state.members.find(item=>item.id===memberId):null;
+  const formValues=member?{...details,phone:memberContact(contactBook(state).contacts,member,details)}:view==='training-day'?
     {dayTraining:(trainingSchedule(row.training,period).days.get(memberId)||[]).join('\n')}:row;
   const body=view==='features'?featureIndexes.map(index=>block(featureTitle(index),formFields(featureFields(index),row,state))).join('')
     :formFields(fields,formValues,state);
-  return {row,title,fields:fields||featureIndexes.flatMap(featureFields),body:
+  return {row,title,formValues,fields:fields||featureIndexes.flatMap(featureFields),body:
     (view==='training'?'<p class="muted">공식 페이지에서 확인한 일정을 붙여넣으세요. 한 줄에 날짜와 교육명을 입력하면 달력에 표시됩니다. 예: '+e(period)+'-08 14:00 교육명</p>':'')+body};
 }
 
@@ -103,6 +110,7 @@ export function listeningPaperData(state,date,month){
   const week=listeningRecord(state,listeningWeek,date)||{};
   const monthly=listeningRecord(state,listeningMonth,month)||{};
   const members=chapterRoster(state);
+  const {contacts}=contactBook(state);
   const dateMonth=date.slice(0,7);
   const {progress}=listeningTraffic(state,members,dateMonth<localDate().slice(0,7)?dateMonth:'');
   const buildGuests=type=>{
@@ -119,7 +127,10 @@ export function listeningPaperData(state,date,month){
   };
   return {
     date,month,week,monthly,
-    members:members.map(member=>({...member,...detailsFor(week,member.id),...progress.get(member.id)})),
+    members:members.map(member=>{
+      const detail=detailsFor(week,member.id);
+      return {...member,...detail,phone:memberContact(contacts,member,detail),...progress.get(member.id)};
+    }),
     visitors:buildGuests('비지터'),
     substitutes:[...buildGuests('대리인'),...buildGuests('참관인')],
     features:featureIndexes.map(index=>Object.fromEntries(presentationFields.map(([key])=>[key,week['feature'+index+key]]))),
@@ -128,6 +139,7 @@ export function listeningPaperData(state,date,month){
 }
 function memberRows(state,week,date,ui){
   const members=chapterRoster(state);
+  const {contacts}=contactBook(state);
   const todayMonth=localDate().slice(0,7);
   const month=date.slice(0,7);
   const {reportMonth,progress}=listeningTraffic(state,members,month<todayMonth?month:'');
@@ -141,7 +153,7 @@ function memberRows(state,week,date,ui){
     const name='<span'+(color?' class="member-traffic traffic-'+color+'"':'')+'>'+e(member.name)+'</span>';
     return '<tr>'+cell(member.displayNumber)+
       '<td>'+name+ui.btn('수정','listening-edit:member:'+member.id,'text-button listening-controls')+'</td>'+
-      [member.chapterRole,member.renewalMonth,member.company,member.specialty,detail.phone||member.phone,status,
+      [member.chapterRole,member.renewalMonth,member.company,member.specialty,memberContact(contacts,member,detail),status,
        score,detail.memo].map(cell).join('')+'</tr>';
   }).join('');
   const heading='미다스 멤버 명단';
@@ -233,6 +245,29 @@ function importedLines(items){
   if(!Array.isArray(items)) return '';
   return items.map(item=>Array.isArray(item)?item.map(importedText).filter(Boolean).join(' · '):importedText(item)).filter(Boolean).join('\n');
 }
+function listeningMemberIds(state){
+  const ids=new Map();
+  for(const member of chapterRoster(state)){
+    const key=normalize(member.name);
+    ids.set(key,ids.has(key)?null:member.id);
+  }
+  return ids;
+}
+export function listeningContactImport(state,source){
+  if(!Array.isArray(source?.members)) throw Error('연락처가 포함된 원본 경청표 HTML 또는 연락처 JSON을 선택하세요.');
+  const memberIds=listeningMemberIds(state);
+  const book=contactBook(state);
+  const sourceContacts=new Map();
+  for(const row of source.members){
+    const name=normalize(row?.name);
+    const phone=importedText(row?.phone);
+    if(name&&phone) sourceContacts.set(name,sourceContacts.has(name)?'':phone);
+  }
+  const matches=[...sourceContacts].filter(([name,phone])=>memberIds.get(name)&&phone);
+  const contacts=Object.fromEntries(matches.map(([name,phone])=>[memberIds.get(name),phone]));
+  const row=matches.some(([name,phone])=>book.contacts[memberIds.get(name)]!==phone)?setListeningContacts(book,contacts):null;
+  return {row,matched:matches.length,unmatched:sourceContacts.size-matches.length};
+}
 const briefingKeys=['goals','mvp','renewals','renewNote','mentors','notice','contribution'];
 function importedBriefingValue(value){
   if(!Array.isArray(value)) return importedText(value);
@@ -246,11 +281,7 @@ export function listeningImportChanges(state,backup,{secondPageOnly=false}={}){
     throw Error('기존 경청표 HTML 또는 경청표 JSON 백업을 선택하세요.');
   }
   const existing=new Map(state.board.map(row=>[row.id,row]));
-  const memberIds=new Map();
-  for(const member of chapterRoster(state)){
-    const key=normalize(member.name);
-    memberIds.set(key,memberIds.has(key)?null:member.id);
-  }
+  const memberIds=listeningMemberIds(state);
   const next=new Map();
   const mergeBase=row=>{
     const previous=existing.get(row.id);
