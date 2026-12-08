@@ -1,5 +1,5 @@
-import {escape as e} from './forms.js?v=16bf06bb8def';
-import {calendarDates,trafficScoreColor} from './model.js?v=16bf06bb8def';
+import {escape as e} from './forms.js?v=ace50764291d';
+import {calendarDates,trafficScoreColor} from './model.js?v=ace50764291d';
 
 const memberWidths=[3.2,6,5.8,4.5,16,16.5,10.5,8,29.5];
 const guestWidths=[4,10,18,21,12,10,25];
@@ -49,7 +49,7 @@ function guests(rows,visitor){
 }
 const lines=value=>String(value??'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
 const columns=(value,count)=>lines(value).map(line=>{
-  const parts=line.split(' · ');
+  const parts=(line.startsWith('· ')?' '+line:line).split(/ ·(?: |$)/);
   return [...parts.slice(0,count-1),parts.slice(count-1).join(' · ')];
 });
 function goals(value){
@@ -123,7 +123,7 @@ export function renderListeningPaper(data,css,logo){
     <script>(${configurePaper.toString()})();</script></body></html>`;
 }
 export async function loadListeningPaperAssets(){
-  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=16bf06bb8def'),fetch('./listening-paper-logo.png?v=16bf06bb8def')]);
+  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=ace50764291d'),fetch('./listening-paper-logo.png?v=ace50764291d')]);
   if(!style.ok||!image.ok) throw Error('경청표 원본 양식을 불러올 수 없습니다.');
   const [css,blob]=await Promise.all([style.text(),image.blob()]);
   const logo=await new Promise((resolve,reject)=>{

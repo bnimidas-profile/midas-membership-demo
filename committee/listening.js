@@ -1,5 +1,5 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=16bf06bb8def';
-import {escape as e} from './forms.js?v=16bf06bb8def';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=ace50764291d';
+import {escape as e} from './forms.js?v=ace50764291d';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 export const listeningWeek='listening-sheet-week';
@@ -233,45 +233,71 @@ function importedLines(items){
   if(!Array.isArray(items)) return '';
   return items.map(item=>Array.isArray(item)?item.map(importedText).filter(Boolean).join(' · '):importedText(item)).filter(Boolean).join('\n');
 }
-export function listeningImportChanges(state,backup){
+const briefingKeys=['goals','mvp','renewals','renewNote','mentors','notice','contribution'];
+function importedBriefingValue(value){
+  if(!Array.isArray(value)) return importedText(value);
+  return value.filter(Array.isArray).map(row=>row.map(importedText))
+    .filter(row=>row.some(Boolean)).map(row=>row.join(' · ')).join('\n');
+}
+export function listeningImportChanges(state,backup,{secondPageOnly=false}={}){
   const records=backup?.version===1?Object.values(backup.records||{}):[backup];
-  if(!records.length||records.length>100||records.some(row=>!row||!validListeningDate(row.date)||!Array.isArray(row.members))){
+  if(!records.length||records.length>100||
+    records.some(row=>!row||!validListeningDate(row.date)||!secondPageOnly&&!Array.isArray(row.members))){
     throw Error('기존 경청표 HTML 또는 경청표 JSON 백업을 선택하세요.');
   }
+  const existing=new Map(state.board.map(row=>[row.id,row]));
   const memberIds=new Map();
   for(const member of chapterRoster(state)){
     const key=normalize(member.name);
     memberIds.set(key,memberIds.has(key)?null:member.id);
   }
   const next=new Map();
+  const mergeBase=row=>{
+    const previous=existing.get(row.id);
+    return next.get(row.id)||(secondPageOnly&&previous?.kind===row.kind?{...row,...previous}:row);
+  };
   for(const source of records.sort((a,b)=>a.date.localeCompare(b.date))){
     const date=source.date;
     const week={id:listeningId(listeningWeek,date),kind:listeningWeek,name:'경청표 '+date,date};
-    for(const {key} of weeklyFields) week[key]=Array.isArray(source[key])?importedLines(source[key]):importedText(source[key]);
-    week.rosterDetails=Object.fromEntries(source.members.filter(member=>memberIds.get(normalize(member?.name)))
-      .map(member=>[memberIds.get(normalize(member.name)),{phone:importedText(member.phone),memo:importedText(member.memo)}]));
-    week.visitorLines=importedLines(source.visitors);
-    const substitutes=Array.isArray(source.substitutes)?source.substitutes.filter(Array.isArray):[];
-    week.observerLines=importedLines(substitutes.filter(row=>row.some(value=>typeof value==='string'&&value.includes('참관'))));
-    week.substituteLines=importedLines(substitutes.filter(row=>!row.some(value=>typeof value==='string'&&value.includes('참관'))));
-    for(const index of featureIndexes){
-      for(const [key] of presentationFields) week['feature'+index+key]=importedText(source.features?.[index]?.[key]);
+    const values={};
+    if(!secondPageOnly){
+      for(const {key} of weeklyFields) values[key]=importedText(source[key]);
+      values.rosterDetails=Object.fromEntries(source.members.filter(member=>memberIds.get(normalize(member?.name)))
+        .map(member=>[memberIds.get(normalize(member.name)),{phone:importedText(member.phone),memo:importedText(member.memo)}]));
+      values.visitorLines=importedLines(source.visitors);
+      const substitutes=Array.isArray(source.substitutes)?source.substitutes.filter(Array.isArray):[];
+      values.observerLines=importedLines(substitutes.filter(row=>row.some(value=>typeof value==='string'&&value.includes('참관'))));
+      values.substituteLines=importedLines(substitutes.filter(row=>!row.some(value=>typeof value==='string'&&value.includes('참관'))));
     }
-    next.set(week.id,week);
+    for(const key of briefingKeys){
+      const value=importedBriefingValue(source[key]);
+      if(value) values[key]=value;
+    }
+    for(const index of featureIndexes){
+      for(const [key] of presentationFields){
+        const value=importedText(source.features?.[index]?.[key]);
+        if(value) values['feature'+index+key]=value;
+      }
+    }
+    if(Object.keys(values).length) next.set(week.id,{...mergeBase(week),...values});
     const month=date.slice(0,7);
     const monthRow={id:listeningId(listeningMonth,month),kind:listeningMonth,name:'경청표 '+month,month};
-    const monthData=next.get(monthRow.id)||monthRow;
     const leaders=importedLines(source.leaders);
-    if(leaders) next.set(monthRow.id,{...monthData,leaders});
+    if(leaders) next.set(monthRow.id,{...mergeBase(monthRow),leaders});
     if(!validListeningMonth(source.calendarMonth)||!source.events||typeof source.events!=='object') continue;
     const trainingMonth=source.calendarMonth;
     const trainingId=listeningId(listeningMonth,trainingMonth);
-    const training=Object.entries(source.events).map(([day,value])=>[trainingMonth+'-'+day.padStart(2,'0'),importedText(value)])
-      .filter(([eventDate,value])=>validListeningDate(eventDate)&&value)
-      .map(([eventDate,value])=>eventDate+' '+value).sort().join('\n');
-    if(training) next.set(trainingId,{id:trainingId,kind:listeningMonth,name:'경청표 '+trainingMonth,month:trainingMonth,
-      ...next.get(trainingId),training});
+    const events=Object.entries(source.events).map(([day,value])=>[trainingMonth+'-'+day.padStart(2,'0'),importedText(value)])
+      .filter(([eventDate,value])=>validListeningDate(eventDate)&&value).sort(([a],[b])=>a.localeCompare(b));
+    if(!events.length) continue;
+    const trainingBase=mergeBase({id:trainingId,kind:listeningMonth,name:'경청표 '+trainingMonth,month:trainingMonth});
+    const training=events.reduce((value,[eventDate,titles])=>replaceTrainingDay(value,eventDate,titles),
+      secondPageOnly?trainingBase.training:'');
+    next.set(trainingId,{...trainingBase,training});
   }
-  const existing=new Set(state.board.map(row=>row.id));
-  return [...next.values()].filter(row=>!existing.has(row.id)).map(row=>({table:'board',row}));
+  return [...next.values()].filter(row=>{
+    const previous=existing.get(row.id);
+    return !previous||secondPageOnly&&!previous.deleted&&previous.kind===row.kind&&
+      Object.keys(row).some(key=>row[key]!==previous[key]);
+  }).map(row=>({table:'board',row}));
 }
