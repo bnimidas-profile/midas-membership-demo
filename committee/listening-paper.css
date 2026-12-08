@@ -114,6 +114,12 @@ tbody tr:nth-child(even){background:#f7f8f9}
 .paper-tools{position:sticky;top:0;z-index:1;display:flex;justify-content:center;padding:9px;background:#fff;border-bottom:1px solid var(--line)}
 .paper-tools button{font:inherit;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:6px;padding:9px 12px;cursor:pointer}
 .paper-tools button:focus-visible{outline:2px solid #222;outline-offset:2px}
+.paper-training{display:block;margin:1px 0;padding:1px 2px;border-radius:2px;background:#f2f2f5;color:#464651}
+.paper-training.training-online{background:#dceeff;color:#184779}
+.paper-training.training-offline{background:#efe3fa;color:#5b347b}
+.paper-training .training-fee{display:inline-block;margin-left:2px;padding:0 2px;border-radius:2px;font-weight:700}
+.paper-training .training-paid{background:#ffebce;color:#824500}
+.paper-training .training-free{background:#daf4df;color:#17663b}
 .workspace{padding:12px 8px}
 .page-frame{position:relative;margin:0 auto 14px}
 .page{margin:0;transform-origin:top left;transform:scale(var(--screen-scale,1))}

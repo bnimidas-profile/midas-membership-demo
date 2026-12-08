@@ -173,10 +173,21 @@ dialog:has(.listening-paper-preview) .dialog-body{padding:8px}
 .listening-card dd{margin:0 0 8px;overflow-wrap:anywhere}
 .training-calendar-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:end;gap:4px 8px;font-size:.8rem}
 .training-calendar .calendar-day{min-height:58px;gap:2px}
-.training-calendar .calendar-event{background:#eaf0f9;color:#254775;width:100%}
+.training-calendar .calendar-event{display:grid;gap:2px;width:100%}
 .training-calendar .listening-card{border-top:1px solid var(--line)}
 .training-day-list{display:grid;gap:6px;margin:0 0 14px;padding:0;list-style:none}
-.training-day-list li{padding:9px 11px;background:#eaf0f9;border-radius:8px;color:#254775;overflow-wrap:anywhere}
+.training-legend{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;font-size:.72rem}
+.training-legend .training-event,.training-fee{border-radius:4px;padding:1px 4px;font-weight:700}
+.training-event{background:#f2f2f5;color:#464651}
+.training-event.training-online{background:#dceeff;color:#184779}
+.training-event.training-offline{background:#efe3fa;color:#5b347b}
+.training-fee.training-paid{background:#ffebce;color:#824500}
+.training-fee.training-free{background:#daf4df;color:#17663b}
+.training-detail{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:9px 11px;border-radius:8px;overflow-wrap:anywhere}
+.training-detail .training-title{flex-basis:100%}
+.training-mode{font-weight:700}
+.training-calendar .calendar-event .training-title{overflow:hidden;text-overflow:ellipsis}
+.training-calendar .calendar-event .training-fee{justify-self:start;font-size:.58rem}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body:has(.listening-main){background:#fff}

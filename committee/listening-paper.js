@@ -1,5 +1,6 @@
-import {escape as e} from './forms.js?v=17b45de7b631';
-import {calendarDates,trafficScoreColor} from './model.js?v=17b45de7b631';
+import {escape as e} from './forms.js?v=c69ae8506b83';
+import {calendarDates,trafficScoreColor} from './model.js?v=c69ae8506b83';
+import {trainingEventMarkup} from './listening.js?v=c69ae8506b83';
 
 const memberWidths=[3.2,6,5.8,4.5,16,16.5,10.5,8,29.5];
 const guestWidths=[4,10,18,21,12,10,25];
@@ -69,7 +70,8 @@ function education(data){
   for(let index=0;index<cells.length;index+=7){
     rows.push('<tr>'+cells.slice(index,index+7).map(cell=>{
       if(!cell.inMonth) return '<td class="blank"></td>';
-      return '<td><div class="date-number">'+cell.day+'</div>'+part('div',(data.training.days.get(cell.date)||[]).join('\n'))+'</td>';
+      const events=(data.training.days.get(cell.date)||[]).map(entry=>trainingEventMarkup(entry,'paper-training')).join('');
+      return '<td><div class="date-number">'+cell.day+'</div>'+events+'</td>';
     }).join('')+'</tr>');
   }
   const title=data.month.slice(0,4)+'년 '+Number(data.month.slice(5))+'월 교육 일정';
@@ -123,7 +125,7 @@ export function renderListeningPaper(data,css,logo){
     <script>(${configurePaper.toString()})();</script></body></html>`;
 }
 export async function loadListeningPaperAssets(){
-  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=17b45de7b631'),fetch('./listening-paper-logo.png?v=17b45de7b631')]);
+  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=c69ae8506b83'),fetch('./listening-paper-logo.png?v=c69ae8506b83')]);
   if(!style.ok||!image.ok) throw Error('경청표 원본 양식을 불러올 수 없습니다.');
   const [css,blob]=await Promise.all([style.text(),image.blob()]);
   const logo=await new Promise((resolve,reject)=>{

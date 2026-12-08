@@ -1,7 +1,39 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=17b45de7b631';
-import {escape as e} from './forms.js?v=17b45de7b631';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=c69ae8506b83';
+import {escape as e} from './forms.js?v=c69ae8506b83';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
+const decemberTrainingRevision='bni-korea-2026-12-capture';
+const decemberTraining=[
+  [1,'MSP 기본','내셔널 오피스','44,000원'],
+  [2,'리퍼럴 마케팅 입문','내셔널 오피스','33,000원'],
+  [3,'파워팀 입문','온라인','33,000원'],
+  [4,'이달의 트레이닝 · 쉬운 비지터 초대','내셔널 오피스','33,000원'],
+  [7,'직영 디렉터 포럼'],
+  [8,'리퍼럴 스킬 워크숍','온라인','무료'],
+  [9,'최강 파워팀 워크숍'],
+  [9,'위클리 프레젠테이션','온라인','무료'],
+  [10,'위너스·큐브 파워팀 워크숍'],
+  [10,'드림 루틴 워크숍','내셔널 오피스','33,000원'],
+  [11,'브레이크스루 파워팀 워크숍'],
+  [11,'MSP 심화','온라인','무료'],
+  [14,'MGF (멤버 그로스 포럼)'],
+  [14,'직영 의장 포럼'],
+  [15,'BNI에서의 대화법','내셔널 오피스','33,000원'],
+  [15,'LT 합동 포럼'],
+  [16,'피처 프레젠테이션','온라인','무료'],
+  [17,'COO와 갱신 대상자 간담회','내셔널 오피스'],
+  [17,'멘토 입문','내셔널 오피스','44,000원'],
+  [18,'M1','내셔널 오피스','220,000원'],
+  [21,'내셔널 디렉터와 신입 멤버 간담회','온라인'],
+  [21,'직영 앰배서더 포럼'],
+  [22,'BNI 커넥트 앱&웹','내셔널 오피스','33,000원'],
+  [23,'굿챕터 파워팀 워크숍'],
+  [23,'원투원 입문','내셔널 오피스','33,000원'],
+  [24,'성공 지도 그리기','내셔널 오피스','44,000원'],
+  [28,'MGF (멤버 그로스 포럼)'],
+  [28,'런칭 리더 포럼'],
+];
+
 export const listeningWeek='listening-sheet-week';
 export const listeningMonth='listening-sheet-month';
 export const listeningContacts='listening-sheet-contacts';
@@ -77,10 +109,54 @@ export function trainingSchedule(value,month){
   }
   return {days,undated};
 }
+const trainingText=({days,undated})=>[
+  ...[...days].sort(([a],[b])=>a.localeCompare(b)).flatMap(([day,titles])=>titles.map(title=>day+' '+title)),
+  ...undated,
+].join('\n');
 export function replaceTrainingDay(value,date,items){
-  const {days,undated}=trainingSchedule(value,date.slice(0,7));
-  days.set(date,lines(items));
-  return [...[...days].sort(([a],[b])=>a.localeCompare(b)).flatMap(([day,titles])=>titles.map(title=>day+' '+title)),...undated].join('\n');
+  const schedule=trainingSchedule(value,date.slice(0,7));
+  schedule.days.set(date,lines(items));
+  return trainingText(schedule);
+}
+export function trainingEntry(text){
+  const mode=/온라인/.test(text)?'online':/오프라인|내셔널\s*오피스/.test(text)?'offline':'';
+  const amount=/\d[\d,]*\s*원/.exec(text)?.[0]||'';
+  const fee=/무료/.test(text)||/^0\s*원$/.test(amount)?'free':/유료/.test(text)||amount?'paid':'';
+  return {mode,fee,amount};
+}
+const courseKey=text=>text.replace(/^이달의 트레이닝\s*·\s*/,'').replace(/워크샵/g,'워크숍')
+  .toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+export function listeningTraining(row,month){
+  if(month!=='2026-12'||row.trainingSource===decemberTrainingRevision) return row.training||'';
+  const schedule=trainingSchedule(row.training,month);
+  for(const [day,title,format,price] of decemberTraining){
+    const date=month+'-'+String(day).padStart(2,'0');
+    const entries=schedule.days.get(date)||[];
+    const key=courseKey(title);
+    const index=entries.findIndex(entry=>courseKey(entry).includes(key));
+    if(index<0) entries.push([title,format,price].filter(Boolean).join(' · '));
+    else {
+      if(/^[^·]{2,18} · (?:유료|무료) · (?:온라인|오프라인)$/.test(entries[index+1]||'')){
+        entries[index]+=' · '+entries.splice(index+1,1)[0];
+      }
+      const current=trainingEntry(entries[index]);
+      const addPrice=!current.fee||current.fee==='paid'&&!current.amount&&price!=='무료';
+      entries[index]=[entries[index],!current.mode&&format,addPrice&&price].filter(Boolean).join(' · ');
+    }
+    schedule.days.set(date,entries);
+  }
+  return trainingText(schedule);
+}
+export const saveListeningTraining=(row,training)=>({...row,training,
+  ...(row.month==='2026-12'?{trainingSource:decemberTrainingRevision}:{})});
+export function trainingEventMarkup(text,classes='',details=false){
+  const {mode,fee,amount}=trainingEntry(text);
+  const modeLabel={online:'온라인',offline:'오프라인'}[mode];
+  const feeLabel={free:'무료',paid:'유료'}[fee];
+  const badge=feeLabel?'<span class="training-fee training-'+fee+'">'+feeLabel+(details&&fee==='paid'&&amount?' '+e(amount):'')+'</span>':'';
+  return '<span class="training-event'+(mode?' training-'+mode:'')+' '+classes+'">'+
+    '<span class="training-title">'+e(details?text:text.split(/ · (?=(?:온라인|오프라인|내셔널\s*오피스|무료|유료|[\d,]+\s*원)(?:$| · ))/)[0])+'</span>'+
+    (details&&modeLabel?'<span class="training-mode">'+modeLabel+'</span>':'')+badge+'</span>';
 }
 export function listeningEditor(state,view,period,memberId,formFields){
   const monthly=['leaders','training','training-day'].includes(view);
@@ -92,8 +168,9 @@ export function listeningEditor(state,view,period,memberId,formFields){
     training:'교육 일정 일괄 수정','training-day':memberId+' 교육 일정',member:'회원 경청표 정보 수정',features:'피처 프레젠테이션 수정'}[view];
   const details=detailsFor(row,memberId);
   const member=view==='member'?state.members.find(item=>item.id===memberId):null;
+  const training=monthly?listeningTraining(row,period):'';
   const formValues=member?{...details,phone:memberContact(contactBook(state).contacts,member,details)}:view==='training-day'?
-    {dayTraining:(trainingSchedule(row.training,period).days.get(memberId)||[]).join('\n')}:row;
+    {dayTraining:(trainingSchedule(training,period).days.get(memberId)||[]).join('\n')}:view==='training'?{...row,training}:row;
   const body=view==='features'?featureIndexes.map(index=>block(featureTitle(index),formFields(featureFields(index),row,state))).join('')
     :formFields(fields,formValues,state);
   return {row,title,formValues,fields:fields||featureIndexes.flatMap(featureFields),body:
@@ -134,7 +211,7 @@ export function listeningPaperData(state,date,month){
     visitors:buildGuests('비지터'),
     substitutes:[...buildGuests('대리인'),...buildGuests('참관인')],
     features:featureIndexes.map(index=>Object.fromEntries(presentationFields.map(([key])=>[key,week['feature'+index+key]]))),
-    training:trainingSchedule(monthly.training,month),
+    training:trainingSchedule(listeningTraining(monthly,month),month),
   };
 }
 function memberRows(state,week,date,ui){
@@ -198,7 +275,7 @@ function trainingCalendar(month,value,ui){
     const label=date+' 교육 일정 '+events.length+'건';
     return '<button type="button" class="'+css+'" data-action="listening-training-day:'+date+
       '" aria-label="'+label+'"'+(date===today?' aria-current="date"':'')+'>'+number+
-      events.map(title=>'<span class="calendar-event">'+e(title)+'</span>').join('')+'</button>';
+      events.map(title=>trainingEventMarkup(title,'calendar-event')).join('')+'</button>';
   }).join('');
   return '<section id="listening-training" class="calendar-panel training-calendar">'+
     '<div class="calendar-header"><h2>교육 일정표</h2><div class="calendar-month">'+
@@ -208,6 +285,8 @@ function trainingCalendar(month,value,ui){
     '</div><div class="training-calendar-tools listening-controls">'+
     '<a href="'+trainingSource+'" target="_blank" rel="noopener noreferrer">공식 교육 일정 ↗</a>'+
     ui.btn('일괄 수정','listening-edit:training')+'</div></div>'+
+    '<div class="training-legend"><span class="training-event training-online">온라인</span><span class="training-event training-offline">오프라인</span>'+
+    '<span class="training-fee training-paid">유료</span><span class="training-fee training-free">무료</span></div>'+
     '<div class="calendar-grid">'+weekdays.map((day,index)=>'<span class="calendar-weekday'+
       (index===0?' sunday':index===6?' saturday':'')+'">'+day+'</span>').join('')+cells+'</div>'+
     (undated.length?'<div class="listening-card"><h3>날짜 미지정 일정</h3>'+paragraphs(undated.join('\n'))+'</div>':'')+
@@ -235,7 +314,7 @@ export function listeningScreen(state,date,month,ui){
     '<div class="toolbar listening-controls"><label class="field">리더·교육 일정 월<input id="listening-month" type="month" value="'+e(month)+'"></label></div>'+
     ui.section(e(month)+' 네트워킹 리더','<div class="panel listening-card">'+(paragraphs(monthData.leaders)||ui.empty('등록된 리더가 없습니다.'))+'</div>',
       ui.btn('리더 수정','listening-edit:leaders','secondary listening-controls'))+
-    trainingCalendar(month,monthData.training,ui);
+    trainingCalendar(month,listeningTraining(monthData,month),ui);
 }
 
 function importedText(value){

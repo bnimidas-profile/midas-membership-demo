@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=17b45de7b631';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=17b45de7b631';
-import {openStore} from './storage.js?v=17b45de7b631';
-import {contactBook,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningWeek,replaceTrainingDay,setListeningContacts,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=17b45de7b631';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=17b45de7b631';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=17b45de7b631';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=c69ae8506b83';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=c69ae8506b83';
+import {openStore} from './storage.js?v=c69ae8506b83';
+import {contactBook,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=c69ae8506b83';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=c69ae8506b83';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=c69ae8506b83';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=17b45de7b631"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=c69ae8506b83"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -352,9 +352,10 @@ function editListening(view,memberId){
   modal(editor.title,editor.body,async form=>{
     const values=readFields(form,editor.fields);
     if(trainingDay){
-      const training=replaceTrainingDay(editor.row.training,memberId,values.dayTraining);
-      return save([upsert('board',{...editor.row,training})]);
+      const training=replaceTrainingDay(listeningTraining(editor.row,period),memberId,values.dayTraining);
+      return save([upsert('board',saveListeningTraining(editor.row,training))]);
     }
+    if(view==='training') return save([upsert('board',saveListeningTraining(editor.row,values.training))]);
     if(view==='member'){
       const {phone,memo}=values;
       const changes=[];
@@ -374,10 +375,10 @@ function editListening(view,memberId){
 function showListeningTrainingDay(date){
   if(!canOpen('listening')||!validListeningDate(date)) return;
   const month=date.slice(0,7);
-  const training=listeningRecord(state,listeningMonth,month)?.training;
+  const training=listeningTraining(listeningRecord(state,listeningMonth,month)||{},month);
   const entries=trainingSchedule(training,month).days.get(date)||[];
   modal(e(date)+' 교육 일정',
-    (entries.length?'<ul class="training-day-list">'+entries.map(entry=>'<li>'+e(entry)+'</li>').join('')+'</ul>':
+    (entries.length?'<ul class="training-day-list">'+entries.map(entry=>'<li>'+trainingEventMarkup(entry,'training-detail',true)+'</li>').join('')+'</ul>':
       empty('이 날짜에 등록된 교육 일정이 없습니다.'))+
     btn('이 날짜 일정 수정','listening-edit:training-day:'+date,'primary'));
 }
