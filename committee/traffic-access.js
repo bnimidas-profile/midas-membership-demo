@@ -1,5 +1,5 @@
-import { openStore } from "./storage.js?v=471c71d35851";
-import { trafficArchive } from "./model.js?v=471c71d35851";
+import { openStore } from "./storage.js?v=1de895c7ce9c";
+import { trafficArchive } from "./model.js?v=1de895c7ce9c";
 
 const recordId = "midas-traffic-light";
 const recordKind = "traffic-light-report";

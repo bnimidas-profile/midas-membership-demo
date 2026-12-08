@@ -139,26 +139,33 @@ export function shiftCalendarMonth(month,offset){
   date.setUTCMonth(date.getUTCMonth()+offset);
   return date.toISOString().slice(0,7);
 }
-export function calendarDays(state,month){
+export function calendarDates(month){
   const start=new Date(month+'-01T00:00:00Z');
-  const next=new Date(shiftCalendarMonth(month,1)+'-01T00:00:00Z');
-  const records=chapterSchedule(state);
+  const next=new Date(start);
+  next.setUTCMonth(next.getUTCMonth()+1);
   const day=new Date(start);
   day.setUTCDate(day.getUTCDate()-day.getUTCDay());
   const cells=[];
   do {
     const date=day.toISOString().slice(0,10);
     const weekday=day.getUTCDay();
+    cells.push({date,day:day.getUTCDate(),weekday,inMonth:date.startsWith(month)});
+    day.setUTCDate(day.getUTCDate()+1);
+  } while(day<next||day.getUTCDay()!==0);
+  return cells;
+}
+export function calendarDays(state,month){
+  const records=chapterSchedule(state);
+  return calendarDates(month).map(cell=>{
+    const {date,weekday}=cell;
     const items=records.filter(row=>!row.cancelled&&row.date<=date&&date<=(row.endDate||row.date));
     const cancelled=records.filter(row=>row.cancelled&&row.date===date&&row.type==='주간회의');
     if(weekday===3&&!records.some(row=>row.regularDate===date||row.date===date&&row.type==='주간회의')){
       items.push(regularMeeting(date));
       items.sort((a,b)=>(a.time||'').localeCompare(b.time||'','en'));
     }
-    cells.push({date,day:day.getUTCDate(),weekday,inMonth:date.startsWith(month),items,cancelled});
-    day.setUTCDate(day.getUTCDate()+1);
-  } while(day<next||day.getUTCDay()!==0);
-  return cells;
+    return {...cell,items,cancelled};
+  });
 }
 const committeeRole=member=>String(member.chapterRole||'').replace(/\s+/g,'');
 export function meetingParticipants(state){

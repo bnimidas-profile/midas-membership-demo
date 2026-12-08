@@ -168,6 +168,10 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .listening-card li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:4px}
 .listening-card dt{font-weight:700}
 .listening-card dd{margin:0 0 8px;overflow-wrap:anywhere}
+.training-calendar-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:end;gap:4px 8px;font-size:.8rem}
+.training-calendar .calendar-day{min-height:58px;gap:2px}
+.training-calendar .calendar-event{background:#eaf0f9;color:#254775;width:100%}
+.training-calendar .listening-card{border-top:1px solid var(--line)}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body:has(.listening-main){background:#fff}
@@ -177,5 +181,6 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
   .listening-table table{min-width:0}
   .listening-table th,.listening-table td{white-space:normal!important;overflow-wrap:anywhere}
   .listening-main tr,.listening-main .listening-card{break-inside:avoid}
+  .training-calendar .calendar-event{white-space:normal;overflow-wrap:anywhere}
   .listening-main{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }

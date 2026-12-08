@@ -1,5 +1,5 @@
-import {chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=471c71d35851';
-import {escape as e} from './forms.js?v=471c71d35851';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=1de895c7ce9c';
+import {escape as e} from './forms.js?v=1de895c7ce9c';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 export const listeningWeek='listening-sheet-week';
@@ -49,6 +49,7 @@ const guestKeys={비지터:'visitorLines',참관인:'observerLines',대리인:'s
 const guestFields=visitorTypes.map(type=>textField(guestKeys[type],type+' 추가 명단'));
 const leadersFields=[textField('leaders','네트워킹 리더 · 한 줄에 한 명')];
 const trainingFields=[textField('training','교육 일정 · 한 줄에 한 건')];
+const trainingDayFields=[textField('dayTraining','시간 · 교육명 (한 줄에 한 건)')];
 const memberFields=[textField('phone','연락처','text'),textField('memo','찾는 소개 / 메모')];
 
 const lines=value=>String(value??'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
@@ -57,18 +58,39 @@ const cell=value=>'<td>'+e(value??'')+'</td>';
 const featureIndexes=[0,1,2];
 const block=(title,items)=>'<fieldset><legend>'+title+'</legend>'+items+'</fieldset>';
 const detailsFor=(week,id)=>week.rosterDetails?.[id]||{};
+export function trainingSchedule(value,month){
+  const days=new Map();
+  const undated=[];
+  for(const line of lines(value)){
+    const dateAndTitle=/^(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})(?:\s*일)?(?:[.)])?\s+(.+)$/.exec(line);
+    if(!dateAndTitle){undated.push(line);continue;}
+    const [,year=month.slice(0,4),m,d,title]=dateAndTitle;
+    const date=year+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');
+    if(!validListeningDate(date)||date.slice(0,7)!==month){undated.push(line);continue;}
+    if(!days.has(date)) days.set(date,[]);
+    days.get(date).push(title);
+  }
+  return {days,undated};
+}
+export function replaceTrainingDay(value,date,items){
+  const {days,undated}=trainingSchedule(value,date.slice(0,7));
+  days.set(date,lines(items));
+  return [...[...days].sort(([a],[b])=>a.localeCompare(b)).flatMap(([day,titles])=>titles.map(title=>day+' '+title)),...undated].join('\n');
+}
 export function listeningEditor(state,view,period,memberId,formFields){
-  const monthly=['leaders','training'].includes(view);
+  const monthly=['leaders','training','training-day'].includes(view);
   const kind=monthly?listeningMonth:listeningWeek;
   const row=listeningRecord(state,kind,period)||{id:listeningId(kind,period),kind,name:'경청표 '+period,[monthly?'month':'date']:period};
-  const fields={weekly:weeklyFields,guests:guestFields,leaders:leadersFields,training:trainingFields,member:memberFields}[view];
+  const fields={weekly:weeklyFields,guests:guestFields,leaders:leadersFields,training:trainingFields,'training-day':trainingDayFields,member:memberFields}[view];
   if(!fields&&view!=='features') return;
   const title={weekly:'주간 브리핑 수정',guests:'추가 방문자 명단 수정',leaders:'네트워킹 리더 수정',
-    training:'교육 일정 수정',member:'회원 경청표 정보 수정',features:'피처 프레젠테이션 수정'}[view];
+    training:'교육 일정 일괄 수정','training-day':memberId+' 교육 일정',member:'회원 경청표 정보 수정',features:'피처 프레젠테이션 수정'}[view];
+  const formValues=view==='member'?detailsFor(row,memberId):view==='training-day'?
+    {dayTraining:(trainingSchedule(row.training,period).days.get(memberId)||[]).join('\n')}:row;
   const body=view==='features'?featureIndexes.map(index=>block(featureTitle(index),formFields(featureFields(index),row,state))).join('')
-    :formFields(fields,view==='member'?detailsFor(row,memberId):row,state);
+    :formFields(fields,formValues,state);
   return {row,title,fields:fields||featureIndexes.flatMap(featureFields),body:
-    (view==='training'?'<p class="muted">공식 교육 일정을 확인하고 날짜와 교육명을 입력하세요.</p>':'')+body};
+    (view==='training'?'<p class="muted">공식 페이지에서 확인한 일정을 붙여넣으세요. 한 줄에 날짜와 교육명을 입력하면 달력에 표시됩니다. 예: '+e(period)+'-08 14:00 교육명</p>':'')+body};
 }
 
 function guestsFor(state,week,date,type){
@@ -124,6 +146,34 @@ function features(week,ui){
         :ui.empty('발표 일정이 없습니다.'))+'</div>';
   }).join('')+'</div>',ui.btn('피처 수정','listening-edit:features','secondary listening-controls'));
 }
+function trainingCalendar(month,value,ui){
+  const {days,undated}=trainingSchedule(value,month);
+  const today=localDate();
+  const weekdays=['일','월','화','수','목','금','토'];
+  const monthText=month.slice(0,4)+'년 '+Number(month.slice(5))+'월';
+  const cells=calendarDates(month).map(({date,day,weekday,inMonth})=>{
+    const events=inMonth?days.get(date)||[]:[];
+    const css='calendar-day'+(!inMonth?' outside':weekday===0?' sunday':weekday===6?' saturday':'');
+    const number='<span class="calendar-number">'+day+'</span>';
+    if(!inMonth) return '<div class="'+css+'" aria-hidden="true">'+number+'</div>';
+    const label=date+' 교육 일정 '+events.length+'건';
+    return '<button type="button" class="'+css+'" data-action="listening-edit:training-day:'+date+
+      '" aria-label="'+label+'"'+(date===today?' aria-current="date"':'')+'>'+number+
+      events.map(title=>'<span class="calendar-event">'+e(title)+'</span>').join('')+'</button>';
+  }).join('');
+  return '<section id="listening-training" class="calendar-panel training-calendar">'+
+    '<div class="calendar-header"><h2>교육 일정표</h2><div class="calendar-month">'+
+    '<button type="button" class="text-button listening-controls" data-action="listening-training-month:-1" aria-label="이전 교육 일정 월">‹</button>'+
+    '<strong>'+monthText+'</strong>'+
+    '<button type="button" class="text-button listening-controls" data-action="listening-training-month:1" aria-label="다음 교육 일정 월">›</button>'+
+    '</div><div class="training-calendar-tools listening-controls">'+
+    '<a href="'+trainingSource+'" target="_blank" rel="noopener noreferrer">공식 교육 일정 ↗</a>'+
+    ui.btn('일괄 수정','listening-edit:training')+'</div></div>'+
+    '<div class="calendar-grid">'+weekdays.map((day,index)=>'<span class="calendar-weekday'+
+      (index===0?' sunday':index===6?' saturday':'')+'">'+day+'</span>').join('')+cells+'</div>'+
+    (undated.length?'<div class="listening-card"><h3>날짜 미지정 일정</h3>'+paragraphs(undated.join('\n'))+'</div>':'')+
+    '</section>';
+}
 export function listeningScreen(state,date,month,ui){
   const week=listeningRecord(state,listeningWeek,date)||{};
   const monthData=listeningRecord(state,listeningMonth,month)||{};
@@ -145,9 +195,7 @@ export function listeningScreen(state,date,month,ui){
     '<div class="toolbar listening-controls"><label class="field">리더·교육 일정 월<input id="listening-month" type="month" value="'+e(month)+'"></label></div>'+
     ui.section(e(month)+' 네트워킹 리더','<div class="panel listening-card">'+(paragraphs(monthData.leaders)||ui.empty('등록된 리더가 없습니다.'))+'</div>',
       ui.btn('리더 수정','listening-edit:leaders','secondary listening-controls'))+
-    ui.section(e(month)+' 교육 일정','<div class="panel listening-card">'+(paragraphs(monthData.training)||ui.empty('등록된 교육 일정이 없습니다.'))+'</div>',
-      '<div class="toolbar listening-controls"><a href="'+trainingSource+'" target="_blank" rel="noopener noreferrer">공식 교육 일정 ↗</a>'+
-      ui.btn('교육 일정 수정','listening-edit:training')+'</div>');
+    trainingCalendar(month,monthData.training,ui);
 }
 
 function importedText(value){

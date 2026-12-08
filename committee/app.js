@@ -1,8 +1,8 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=471c71d35851';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=471c71d35851';
-import {openStore} from './storage.js?v=471c71d35851';
-import {listeningEditor,listeningImportChanges,listeningMonth,listeningScreen,listeningWeek,validListeningDate,validListeningMonth} from './listening.js?v=471c71d35851';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=471c71d35851';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=1de895c7ce9c';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=1de895c7ce9c';
+import {openStore} from './storage.js?v=1de895c7ce9c';
+import {listeningEditor,listeningImportChanges,listeningMonth,listeningScreen,listeningWeek,replaceTrainingDay,validListeningDate,validListeningMonth} from './listening.js?v=1de895c7ce9c';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=1de895c7ce9c';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -310,18 +310,24 @@ function openBoardPage(page){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=471c71d35851"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=1de895c7ce9c"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
 function editListening(view,memberId){
   if(!canOpen('listening')) return;
   if(view==='member'&&!chapterRoster(state).some(member=>member.id===memberId)) return;
-  const period=['leaders','training'].includes(view)?listeningPeriod():listeningDay();
+  const trainingDay=view==='training-day';
+  if(trainingDay&&!validListeningDate(memberId)) return;
+  const period=trainingDay?memberId.slice(0,7):['leaders','training'].includes(view)?listeningPeriod():listeningDay();
   const editor=listeningEditor(state,view,period,memberId,formFields);
   if(!editor) return;
   modal(editor.title,editor.body,async form=>{
     const values=readFields(form,editor.fields);
+    if(trainingDay){
+      const training=replaceTrainingDay(editor.row.training,memberId,values.dayTraining);
+      return save([upsert('board',{...editor.row,training})]);
+    }
     const row=view==='member'?{...editor.row,rosterDetails:{...editor.row.rosterDetails,[memberId]:values}}:{...editor.row,...values};
     await save([upsert('board',row)]);
   });
@@ -1222,6 +1228,11 @@ async function action(value){
   if(type==='traffic-open') return openBoardPage('traffic');
   if(type==='listening-open') return openBoardPage('listening');
   if(type==='listening-edit') return editListening(a,b);
+  if(type==='listening-training-month'&&route()==='listening'&&['-1','1'].includes(a)){
+    const month=shiftCalendarMonth(listeningPeriod(),Number(a));
+    if(validListeningMonth(month)){listeningCalendarMonth=month;render();}
+    return;
+  }
   if(type==='listening-import') return importListening();
   if(type==='listening-print'&&route()==='listening') return window.print();
   if(type==='listening-guest'&&route()==='listening'&&visitorTypes[a]){
