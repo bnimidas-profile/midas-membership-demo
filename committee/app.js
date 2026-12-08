@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=c69ae8506b83';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=c69ae8506b83';
-import {openStore} from './storage.js?v=c69ae8506b83';
-import {contactBook,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=c69ae8506b83';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=c69ae8506b83';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=c69ae8506b83';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=75770cb57b58';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=75770cb57b58';
+import {openStore} from './storage.js?v=75770cb57b58';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=75770cb57b58';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=75770cb57b58';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=75770cb57b58';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -181,7 +181,7 @@ function rowCard(title,sub,action,end='',badges='',titleMarkup=e(title)){
   return `<button class="list-row" data-action="${e(action)}"><span><span class="row-title"><strong>${titleMarkup}</strong>${badges}</span><small>${e(sub)}</small></span><span class="row-end">${end}<span class="chevron">›</span></span></button>`;
 }
 const boardDocument='board-document',boardFavorite='board-favorite';
-const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month',listeningWeek,listeningMonth,listeningContacts].includes(row.kind);
+const isBoardResource=row=>[boardDocument,boardFavorite,'traffic-light-report','traffic-light-month',listeningWeek,listeningMonth,listeningContacts,listeningClubHistory].includes(row.kind);
 const boardTasks=()=>live(state.board).filter(row=>!isBoardResource(row));
 const urgent=()=>[...boardTasks(),...live(state.issues)].filter(row=>row.priority==='긴급'&&!['완료','해결'].includes(row.status));
 const admissionsTitle='신규 입회 멤버';
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=c69ae8506b83"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=75770cb57b58"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -386,7 +386,7 @@ function importListening(){
   if(store.demo||!canOpen('listening')) return;
   modal('기존 경청표 가져오기',
     '<p>원본 HTML이나 기존 경청표에서 내려받은 JSON을 선택하세요. 2장만 반영하면 파일에 내용이 있는 항목과 교육 날짜를 갱신합니다.</p>'+
-    '<label class="field">가져올 내용<select name="listeningImportMode"><option value="all">전체 가져오기 · 새 기록만</option><option value="second">2장 내용만 반영</option><option value="contacts">회원 연락처만 반영</option></select></label>'+
+    '<label class="field">가져올 내용<select name="listeningImportMode"><option value="all">전체 가져오기 · 새 기록만</option><option value="second">2장 내용만 반영</option><option value="contacts">회원 연락처만 반영</option><option value="club">그린클럽 유지기간만 반영</option></select></label>'+
     '<label class="field">경청표 파일<input name="listeningFile" type="file" accept=".html,.htm,.json" required></label>',async form=>{
       const file=form.elements.listeningFile.files[0];
       if(!file||file.size>2000000) throw Error('2MB 이하의 경청표 파일을 선택하세요.');
@@ -396,12 +396,13 @@ function importListening(){
       let backup;
       try {backup=JSON.parse(contents);} catch {throw Error('경청표 원본 또는 JSON 백업의 형식을 확인하세요.');}
       const mode=form.elements.listeningImportMode.value;
-      if(mode==='contacts'){
-        const {row,matched,unmatched}=listeningContactImport(state,backup);
-        if(!matched) throw Error('현재 회원 명단과 이름이 일치하는 연락처가 없습니다.');
+      if(mode==='contacts'||mode==='club'){
+        const label=mode==='contacts'?'연락처':'그린클럽 유지기간';
+        const {row,matched,unmatched}=mode==='contacts'?listeningContactImport(state,backup):listeningClubImport(state,backup);
+        if(!matched) throw Error('현재 명단과 이름이 일치하는 회원의 '+label+' 기록이 없습니다.');
         if(row) await save([upsert('board',row)]);
         const skipped=unmatched?' · 이름 확인 필요 '+unmatched+'명':'';
-        notify('연락처 '+matched+'명 확인'+skipped);
+        notify(label+' '+matched+'명 확인'+skipped);
         return;
       }
       const secondPageOnly=mode==='second';

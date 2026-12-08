@@ -1,5 +1,5 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=c69ae8506b83';
-import {escape as e} from './forms.js?v=c69ae8506b83';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=75770cb57b58';
+import {escape as e} from './forms.js?v=75770cb57b58';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 const decemberTrainingRevision='bni-korea-2026-12-capture';
@@ -37,6 +37,7 @@ const decemberTraining=[
 export const listeningWeek='listening-sheet-week';
 export const listeningMonth='listening-sheet-month';
 export const listeningContacts='listening-sheet-contacts';
+export const listeningClubHistory='listening-sheet-club-history';
 export const listeningId=(kind,period)=>kind+'-'+period;
 export const listeningRecord=(state,kind,period)=>live(state.board).find(row=>row.id===listeningId(kind,period)&&row.kind===kind);
 const normalize=name=>String(name??'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
@@ -50,7 +51,14 @@ export function validListeningDate(value){
 export function listeningTraffic(state,members,through){
   const reports=trafficArchive(state.board).snapshot?.reports||{};
   const months=trafficMonths(reports).filter(month=>!through||month<=through);
-  const progress=new Map(members.map(member=>[member.id,{club:Boolean(member.greenClub),above:0,below:0,score:undefined}]));
+  const {starts}=clubHistory(state);
+  const reportMonth=months.at(-1);
+  const progress=new Map(members.map(member=>{
+    const history=starts[member.id];
+    const since=history?.since;
+    const club=since?(!through||since<=through):Boolean(member.greenClub);
+    return [member.id,{club,clubSince:club?since:undefined,retainedMonths:undefined,above:0,below:0,score:undefined}];
+  }));
   let previous='';
   for(const month of months){
     const adjacent=previous&&shiftCalendarMonth(previous,1)===month;
@@ -59,13 +67,29 @@ export function listeningTraffic(state,members,through){
       const score=scores.get(id);
       row.above=score>=70?(adjacent?row.above:0)+1:0;
       row.below=score<70?(adjacent?row.below:0)+1:0;
-      if(row.club&&row.below===3) row.club=false;
-      if(!row.club&&row.above===6) row.club=true;
       row.score=score;
+      if(month<=(starts[id]?.recordedMonth||'')){
+        row.below=Math.min(row.below,2);
+        continue;
+      }
+      if(row.club&&row.below===3){
+        row.club=false;
+        row.clubSince=undefined;
+      }
+      if(!row.club&&row.above===6){
+        row.club=true;
+        row.clubSince=month;
+      }
     }
     previous=month;
   }
-  return {reportMonth:months.at(-1),progress};
+  for(const [id,row] of progress){
+    if(!row.clubSince) continue;
+    const asOf=through||[reportMonth||'',starts[id]?.recordedMonth||''].sort().at(-1);
+    row.retainedMonths=(Number(asOf.slice(0,4))-Number(row.clubSince.slice(0,4)))*12+
+      Number(asOf.slice(5))-Number(row.clubSince.slice(5))+1;
+  }
+  return {reportMonth,progress};
 }
 
 const textField=(key,label,type='textarea')=>({key,label,type});
@@ -93,6 +117,8 @@ const block=(title,items)=>'<fieldset><legend>'+title+'</legend>'+items+'</field
 const detailsFor=(week,id)=>week.rosterDetails?.[id]||{};
 export const contactBook=state=>live(state.board).find(row=>row.id===listeningContacts&&row.kind===listeningContacts)||
   {id:listeningContacts,kind:listeningContacts,name:'경청표 회원 연락처',contacts:{}};
+const clubHistory=state=>live(state.board).find(row=>row.id===listeningClubHistory&&row.kind===listeningClubHistory)||
+  {id:listeningClubHistory,kind:listeningClubHistory,name:'경청표 그린클럽 유지기간',starts:{}};
 const memberContact=(contacts,member,detail)=>contacts[member.id]??(detail.phone||member.phone||'');
 export const setListeningContacts=(book,contacts)=>({...book,contacts:{...book.contacts,...contacts}});
 export function trainingSchedule(value,month){
@@ -222,10 +248,11 @@ function memberRows(state,week,date,ui){
   const {reportMonth,progress}=listeningTraffic(state,members,month<todayMonth?month:'');
   const counts=members.filter(member=>progress.get(member.id).club).length;
   const rows=members.map(member=>{
-    const {club,above,below,score}=progress.get(member.id);
+    const {club,retainedMonths,above,below,score}=progress.get(member.id);
     const color=trafficScoreColor(score);
     const detail=detailsFor(week,member.id);
-    const status=club?'그린클럽'+(below?' · 70점 미만 '+below+'개월':'')
+    const status=club?'그린클럽 · '+(retainedMonths?'유지 '+retainedMonths+'개월':'시작월 미등록')+
+      (below?' · 70점 미만 '+below+'개월 연속':'')
       :above?'그린라이트 · '+above+'/6개월':colors[color]||'점수 미등록';
     const name='<span'+(color?' class="member-traffic traffic-'+color+'"':'')+'>'+e(member.name)+'</span>';
     return '<tr>'+cell(member.displayNumber)+
@@ -346,6 +373,32 @@ export function listeningContactImport(state,source){
   const contacts=Object.fromEntries(matches.map(([name,phone])=>[memberIds.get(name),phone]));
   const row=matches.some(([name,phone])=>book.contacts[memberIds.get(name)]!==phone)?setListeningContacts(book,contacts):null;
   return {row,matched:matches.length,unmatched:sourceContacts.size-matches.length};
+}
+export function listeningClubImport(state,source){
+  if(!validListeningDate(source?.date)||!Array.isArray(source.members)){
+    throw Error('그린클럽 유지기간이 포함된 원본 경청표 HTML 또는 JSON을 선택하세요.');
+  }
+  const recordedMonth=source.date.slice(0,7);
+  const ids=listeningMemberIds(state);
+  const history=clubHistory(state);
+  const entries=new Map();
+  for(const member of source.members){
+    const name=normalize(member?.name);
+    const months=Number(member?.months);
+    if(!name||member.status!=='club'||!Number.isInteger(months)||months<1||months>1200) continue;
+    entries.set(name,entries.has(name)?null:{since:shiftCalendarMonth(recordedMonth,1-months),recordedMonth});
+  }
+  const matches=[...entries].filter(([name,entry])=>entry&&ids.get(name));
+  const starts={...history.starts};
+  let changed=false;
+  for(const [name,entry] of matches){
+    const id=ids.get(name);
+    const previous=starts[id];
+    if(previous?.recordedMonth>entry.recordedMonth||previous?.since===entry.since&&previous.recordedMonth===entry.recordedMonth) continue;
+    starts[id]=entry;
+    changed=true;
+  }
+  return {row:changed?{...history,starts}:null,matched:matches.length,unmatched:entries.size-matches.length};
 }
 const briefingKeys=['goals','mvp','renewals','renewNote','mentors','notice','contribution'];
 function importedBriefingValue(value){

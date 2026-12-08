@@ -1,5 +1,5 @@
-const cacheName='midas-shell-c69ae8506b83';
-const files=['./','./index.html','./app.js?v=c69ae8506b83','./model.js?v=c69ae8506b83','./storage.js?v=c69ae8506b83','./forms.js?v=c69ae8506b83','./media.js?v=c69ae8506b83','./listening.js?v=c69ae8506b83','./listening-paper.js?v=c69ae8506b83','./listening-paper.css?v=c69ae8506b83','./listening-paper-logo.png?v=c69ae8506b83','./style.css?v=c69ae8506b83','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
+const cacheName='midas-shell-75770cb57b58';
+const files=['./','./index.html','./app.js?v=75770cb57b58','./model.js?v=75770cb57b58','./storage.js?v=75770cb57b58','./forms.js?v=75770cb57b58','./media.js?v=75770cb57b58','./listening.js?v=75770cb57b58','./listening-paper.js?v=75770cb57b58','./listening-paper.css?v=75770cb57b58','./listening-paper-logo.png?v=75770cb57b58','./style.css?v=75770cb57b58','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
   await cache.addAll(files);
