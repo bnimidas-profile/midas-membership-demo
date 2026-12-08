@@ -228,7 +228,7 @@ export function renewalGroups(state,today=localDate()){
   for(const {member,schedule} of members){
     const decision=currentRenewal(state,member,today);
     const approvedMonth=(decision?.approvedOn||decision?.date||'').slice(0,7);
-    if(isRenewalApproved(decision?.status)&&approvedMonth&&approvedMonth<month) continue;
+    if(isRenewalApproved(decision?.status)&&approvedMonth&&approvedMonth<month&&schedule.month<=month) continue;
     const band=schedule.month<month?'expired':bands.get(schedule.month);
     if(band) groups[band].push(member);
   }
