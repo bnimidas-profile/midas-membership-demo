@@ -1,4 +1,4 @@
-import {escape as e} from './forms.js?v=1de895c7ce9c';
+import {escape as e} from './forms.js?v=62faf779c94e';
 
 const maxImageLength=300000;
 const maxAttachments=10;

@@ -149,6 +149,9 @@ dialog{position:fixed;width:min(calc(100% - 22px),580px);max-height:calc(100dvh 
 .traffic-frame{display:block;width:100%;height:max(250px,calc(100dvh - 215px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));border:0;border-radius:10px}
 
 .listening-main .listening-head{margin-bottom:18px}
+dialog:has(.listening-paper-preview){width:min(calc(100% - 16px),885px)}
+dialog:has(.listening-paper-preview) .dialog-body{padding:8px}
+.listening-paper-preview{display:block;width:100%;height:calc(100dvh - 199px);min-height:200px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:#edf0f2}
 .listening-main section{margin-bottom:15px}
 .listening-main .field{margin:0}
 .listening-main .section-head .toolbar{margin:0}

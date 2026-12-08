@@ -1,8 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=1de895c7ce9c';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=1de895c7ce9c';
-import {openStore} from './storage.js?v=1de895c7ce9c';
-import {listeningEditor,listeningImportChanges,listeningMonth,listeningScreen,listeningWeek,replaceTrainingDay,validListeningDate,validListeningMonth} from './listening.js?v=1de895c7ce9c';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=1de895c7ce9c';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=62faf779c94e';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=62faf779c94e';
+import {openStore} from './storage.js?v=62faf779c94e';
+import {listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningScreen,listeningWeek,replaceTrainingDay,validListeningDate,validListeningMonth} from './listening.js?v=62faf779c94e';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=62faf779c94e';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=62faf779c94e';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -310,10 +311,28 @@ function openBoardPage(page){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=1de895c7ce9c"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=62faf779c94e"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
+async function showListeningPaper(download){
+  const data=listeningPaperData(state,listeningDay(),listeningPeriod());
+  const {css,logo}=await withBusy('경청표 양식을 만드는 중…',loadListeningPaperAssets);
+  const html=renderListeningPaper(data,css,logo);
+  if(download){
+    const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='미다스_경청표_'+data.date+'.html';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    return;
+  }
+  if(route()!=='listening') return;
+  modal('원본 양식 미리보기',btn('HTML 저장','listening-html','secondary')+
+    '<iframe class="listening-paper-preview" title="A4 경청표 원본 양식" sandbox="allow-scripts allow-modals"></iframe>');
+  dialog.querySelector('.listening-paper-preview').srcdoc=html;
+}
 function editListening(view,memberId){
   if(!canOpen('listening')) return;
   if(view==='member'&&!chapterRoster(state).some(member=>member.id===memberId)) return;
@@ -1234,7 +1253,7 @@ async function action(value){
     return;
   }
   if(type==='listening-import') return importListening();
-  if(type==='listening-print'&&route()==='listening') return window.print();
+  if(['listening-preview','listening-html'].includes(type)&&route()==='listening') return showListeningPaper(type==='listening-html');
   if(type==='listening-guest'&&route()==='listening'&&visitorTypes[a]){
     return edit('visitors','',{date:listeningDay(),type:visitorTypes[a]});
   }

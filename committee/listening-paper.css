@@ -1,0 +1,129 @@
+:root{--red:#cf0025;--ink:#24282d;--muted:#676c74;--line:#dce0e3;--paper:#fff;--green:#167744}
+*{box-sizing:border-box}
+body{margin:0;background:#edf0f2;color:var(--ink);font-family:"Malgun Gothic","맑은 고딕","Noto Sans CJK KR",Arial,sans-serif;font-size:13px}
+.workspace{overflow-x:auto;padding:18px 12px 30px}
+.page{width:210mm;min-height:297mm;margin:0 auto 22px;padding:9mm 8mm 7mm;background:#fff;box-shadow:0 5px 28px #0002;position:relative}
+.sheet{display:flex;flex-direction:column;gap:9px;min-height:281mm;font-size:10px;line-height:1.35}
+.mast{display:grid;grid-template-columns:1fr 155px;align-items:stretch;border-top:7px solid var(--red);border-bottom:1px solid #222;min-height:79px}
+.mast-main{padding:8px 0 8px 5px}
+.eyebrow{font-size:9px;letter-spacing:2px;font-weight:800;color:var(--red)}
+h1{margin:3px 0;font-size:27px;line-height:1.15;letter-spacing:-1.4px;font-weight:950}
+h1 span{font-weight:600;font-size:21px;color:#555}
+.sub{font-size:10px;color:#555}
+.mast-aside{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding:5px 4px;gap:4px;font-weight:700}
+.logo{width:84px;height:28px;object-fit:contain}
+.date-label{font-size:13px;font-weight:900}
+.attendee{display:flex;align-items:center;gap:4px}
+.attendee .edit{min-width:95px;border-bottom:1px solid #aaa;min-height:15px}
+.meta{font-size:9.1px;color:#555;border-bottom:1px solid var(--line);padding:0 2px 5px}
+.section{min-width:0}
+.section-head{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--ink);padding:0 0 4px;margin-bottom:4px}
+.section-head .index{color:var(--red);font-weight:900;font-size:10px;letter-spacing:.5px}
+.section-head h2{font-size:14px;font-weight:900;letter-spacing:-.4px;margin:0}
+.section-head .aside{margin-left:auto;font-size:9px;color:#555;display:flex;gap:7px;align-items:center}
+.counts{display:flex;gap:8px;font-size:9px;font-weight:700}
+.counts b{color:var(--green)}
+.roster{table-layout:fixed}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}
+th,td{border-bottom:1px solid #d9dde0;border-right:1px solid #e1e4e6;vertical-align:middle;overflow-wrap:anywhere}
+th:last-child,td:last-child{border-right:0}
+th{background:#353a40;color:white;font-weight:700;font-size:9.1px;padding:5px 2px;text-align:center}
+td{padding:2px 4px;line-height:1.18}
+tbody tr:nth-child(even){background:#f7f8f9}
+.roster td{height:21px;font-size:9.4px}
+.roster td:nth-child(-n+4),.roster td:nth-child(7),.roster td:nth-child(8){text-align:center}
+.roster td:nth-child(2){font-weight:900}
+.roster td:nth-child(7){white-space:nowrap;font-size:8.7px}
+.roster td:first-child{font-weight:900;border-left:4px solid #c4c9ce}
+.roster tr.club td:first-child,.roster tr.green td:first-child{border-left-color:#20884a;color:#156333}
+.roster tr.amber td:first-child{border-left-color:#e2ad28;color:#795000}
+.roster tr.red td:first-child{border-left-color:#ce0025;color:#b00020}
+.roster tr.gray td:first-child{border-left-color:#7b8088;color:#62666e}
+.roster tr.club td:nth-child(2){background:#e4f4e3;color:#166c2a}
+.tenure{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;font-size:8.6px;font-weight:700;color:#197243;line-height:1.1}
+.tenure.club{color:#075a31;font-weight:900}
+.tenure .edit{min-width:12px}
+.edit{min-height:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.edit:empty:before{content:'';display:inline-block;min-width:5px}
+.guest td{text-align:center;height:22px;font-size:9.5px}
+.guest td:nth-child(3),.guest td:nth-child(4),.guest td:last-child{text-align:left}
+.guest td:nth-child(5){white-space:nowrap;font-size:9px}
+.guest th{background:#e9ebed;color:#32383e}
+.note{border:1px solid var(--line);padding:5px 8px;min-height:36px;background:#fafafa}
+.note b{color:#444}
+.note .edit{min-height:15px}
+.foot{margin-top:auto;border-top:1px solid #202428;padding-top:5px;display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#555}
+.foot b{color:var(--red);letter-spacing:1px}
+.goals{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border-bottom:1px solid var(--line)}
+.goal{border-left:1px solid var(--line);padding:5px 6px;min-height:44px}
+.goal:first-child{border-left:0}
+.goal .label{font-size:8.7px;color:#555;font-weight:700}
+.goal .value{font-size:11px;font-weight:900;line-height:1.25;margin-top:2px}
+.feature-grid{display:grid;grid-template-columns:1.12fr 1fr .88fr;gap:8px}
+.feature{min-width:0;border-top:3px solid #b8bdc2;background:#f5f6f7;padding:6px 7px}
+.feature.current{border-top:4px solid var(--red);background:#fff2f2}
+.feature .kicker{font-size:8px;letter-spacing:.3px;font-weight:900;color:#686e75}
+.feature.current .kicker{color:var(--red)}
+.feature-name{font-size:16px;font-weight:900;letter-spacing:-.6px;line-height:1.15;margin:3px 0}
+.feature-meta{display:flex;gap:5px;justify-content:space-between;font-size:9px;font-weight:700;padding-bottom:4px;border-bottom:1px solid #d9dde0}
+.feature .lbl{font-size:9px;font-weight:900;margin:5px 0 2px}
+.feature .want{color:#b00020}
+.feature .copy{font-size:9px;line-height:1.27}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.small-table td{font-size:9.4px;padding:3px 4px}
+.small-table td:first-child{font-weight:700;color:#454a50}
+.small-table th{background:#e9ebed;color:#333}
+.tiny{font-size:8.6px;color:#62666c;margin-top:3px}
+.calendar th{background:#e6e8eb;color:#45494e;padding:3px 0}
+.calendar td{height:40px;vertical-align:top;padding:2px 3px;font-size:8.7px;line-height:1.22}
+.calendar .date-number{font-size:9px;font-weight:900;color:#333;margin-bottom:1px}
+.calendar td:first-child .date-number{color:var(--red)}
+.calendar td:last-child .date-number{color:#3e6680}
+.calendar .blank{background:#f2f3f4}
+.calendar .edit{min-height:24px}
+.bottom .copy{font-size:9px;line-height:1.34;background:#f5f6f7;padding:5px 7px;min-height:55px}
+.leaders{font-size:8.5px;color:#555;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.page2 .sheet{gap:7px}
+.page2 .section-head h2{font-size:12px}
+.page2 .mast{min-height:64px}
+.page2 .mast h1{font-size:25px}
+.page2 .mast h1 span{font-size:19px}
+
+/* Original MIDAS traffic-light fills and distinct leadership gold. */
+.roster td{padding:2px 3px}
+.roster td:first-child{border-left:0;font-weight:900;color:#111;background:#fff;padding-left:1px;padding-right:1px}
+.roster tr.club td:first-child,.roster tr.green td:first-child{background:#166c2a;color:#fff;border-left:0}
+.roster tr.amber td:first-child{background:#ffff00;color:#111;border-left:0}
+.roster tr.red td:first-child{background:#cf0025;color:#fff;border-left:0}
+.roster tr.gray td:first-child{background:#808080;color:#fff;border-left:0}
+.roster td.gold-role{background:#bf9000;color:#111;font-weight:800}
+.roster td:nth-child(7){font-size:8.5px;padding-left:1px;padding-right:1px}
+.roster td:nth-child(8){padding-left:1px;padding-right:1px}
+.roster td:nth-child(9){background:#fff;vertical-align:middle}
+.roster .tenure{font-size:8px;gap:1px}
+.roster .tenure-label{flex-basis:100%;text-align:center}
+.roster .fit-text{line-height:1.15;overflow-wrap:anywhere}
+.roster th{font-size:8.6px;padding-left:1px;padding-right:1px}
+.roster th:last-child{text-align:left;padding-left:7px}
+.guest td:nth-child(5){font-size:8.5px;padding-left:1px;padding-right:1px}
+
+/* Requested adjustment: keep member-name text black, use Winners-like green fill on the name cell. */
+.roster tr.club td:nth-child(2),
+.roster tr.green td:nth-child(2){background:#6aa84f !important;color:#111 !important;font-weight:900;}
+.paper-tools{position:sticky;top:0;z-index:1;display:flex;justify-content:center;padding:9px;background:#fff;border-bottom:1px solid var(--line)}
+.paper-tools button{font:inherit;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:6px;padding:9px 12px;cursor:pointer}
+.paper-tools button:focus-visible{outline:2px solid #222;outline-offset:2px}
+.workspace{padding:12px 8px}
+.page-frame{position:relative;margin:0 auto 14px}
+.page{margin:0;transform-origin:top left;transform:scale(var(--screen-scale,1))}
+@page{size:A4 portrait;margin:0}
+@media print{
+  html,body{background:#fff;margin:0}
+  .paper-tools{display:none}
+  .workspace{padding:0;overflow:visible}
+  .page-frame{width:auto!important;height:auto!important;margin:0;break-after:page}
+  .page-frame:last-child{break-after:auto}
+  .page{height:297mm;min-height:0;margin:0;box-shadow:none;overflow:hidden;transform:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .sheet{transform-origin:top left;transform:scale(var(--print-scale,1));width:calc(100% / var(--print-scale,1));min-height:calc(281mm / var(--print-scale,1))}
+}

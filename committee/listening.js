@@ -1,5 +1,5 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=1de895c7ce9c';
-import {escape as e} from './forms.js?v=1de895c7ce9c';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=62faf779c94e';
+import {escape as e} from './forms.js?v=62faf779c94e';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 export const listeningWeek='listening-sheet-week';
@@ -40,7 +40,7 @@ const presentationFields=[['name','발표자'],['date','발표일'],['field','�
 const featureTitle=index=>index===0?'이번 주 피처':'예정 피처 '+index;
 const featureFields=index=>presentationFields.map(([key,label])=>textField('feature'+index+key,label,'text'));
 const weeklyFields=[
-  textField('term','기수·표제','text'),textField('meta','챕터 안내'),textField('note','네트워킹 메모'),
+  textField('term','기수·표제','text'),textField('attendee','경청표 성명','text'),textField('meta','챕터 안내'),textField('note','네트워킹 메모'),
   textField('goals','챕터 목표'),textField('mvp','이달의 MVP'),textField('mentors','멘토 배정'),
   textField('renewals','갱신 안내'),textField('renewNote','갱신 메모'),textField('notice','공지'),
   textField('contribution','기여 및 소개'),
@@ -98,6 +98,33 @@ function guestsFor(state,week,date,type){
   const names=new Set(current.map(visitor=>normalize(visitor.name)));
   const extra=lines(week[guestKeys[type]]).filter(line=>!names.has(normalize(line.split(' · ')[0])));
   return {current,extra};
+}
+export function listeningPaperData(state,date,month){
+  const week=listeningRecord(state,listeningWeek,date)||{};
+  const monthly=listeningRecord(state,listeningMonth,month)||{};
+  const members=chapterRoster(state);
+  const dateMonth=date.slice(0,7);
+  const {progress}=listeningTraffic(state,members,dateMonth<localDate().slice(0,7)?dateMonth:'');
+  const buildGuests=type=>{
+    const {current,extra}=guestsFor(state,week,date,type);
+    const contact=id=>state.members.find(member=>member.id===id)?.name||'';
+    return [...current.map(visitor=>[
+      visitor.name,visitor.company,visitor.specialty,visitor.phone,contact(visitor.inviter||visitor.member),
+      [type==='비지터'?'':type,visitor.notes].filter(Boolean).join(' · '),
+    ]),...extra.map(line=>{
+      const fields=line.split(' · ');
+      if(type!=='비지터'&&!fields.some(field=>field.includes(type))) fields[5]=[type,fields[5]].filter(Boolean).join(' · ');
+      return fields;
+    })];
+  };
+  return {
+    date,month,week,monthly,
+    members:members.map(member=>({...member,...detailsFor(week,member.id),...progress.get(member.id)})),
+    visitors:buildGuests('비지터'),
+    substitutes:[...buildGuests('대리인'),...buildGuests('참관인')],
+    features:featureIndexes.map(index=>Object.fromEntries(presentationFields.map(([key])=>[key,week['feature'+index+key]]))),
+    training:trainingSchedule(monthly.training,month),
+  };
 }
 function memberRows(state,week,date,ui){
   const members=chapterRoster(state);
@@ -178,12 +205,13 @@ export function listeningScreen(state,date,month,ui){
   const week=listeningRecord(state,listeningWeek,date)||{};
   const monthData=listeningRecord(state,listeningMonth,month)||{};
   const updates=live(state.board).filter(row=>row.kind===listeningWeek).map(row=>row.date).filter(validListeningDate).sort().reverse();
-  const weeklyDetails=weeklyFields.filter(field=>!['term','meta','note'].includes(field.key)&&week[field.key]);
+  const weeklyDetails=weeklyFields.filter(field=>!['term','attendee','meta','note'].includes(field.key)&&week[field.key]);
   const history='<label class="field listening-controls">주간 기록<select id="listening-history"><option value="">날짜 선택</option>'+
     [...new Set([date,...updates])].sort().reverse().map(day=>'<option'+(day===date?' selected':'')+'>'+e(day)+'</option>').join('')+'</select></label>';
   return '<div class="listening-head">'+
     '<div class="toolbar listening-controls">'+ui.btn('← 업무보드','go:board','text-button')+
-    ui.btn('인쇄 / PDF 저장','listening-print')+
+    ui.btn('원본 양식 미리보기','listening-preview','primary')+
+    ui.btn('HTML 저장','listening-html')+
     (ui.shared?ui.btn('기존 경청표 가져오기','listening-import'):'')+'</div>'+
     '<h1>MIDAS 경청표</h1><p>'+e(date)+(week.term?' · '+e(week.term):'')+'</p>'+paragraphs(week.meta)+
     '<div class="toolbar listening-controls"><label class="field">회의 날짜<input id="listening-date" type="date" value="'+e(date)+'"></label>'+history+'</div></div>'+
