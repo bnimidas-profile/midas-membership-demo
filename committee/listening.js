@@ -1,5 +1,5 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=62faf779c94e';
-import {escape as e} from './forms.js?v=62faf779c94e';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=16bf06bb8def';
+import {escape as e} from './forms.js?v=16bf06bb8def';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 export const listeningWeek='listening-sheet-week';
@@ -184,7 +184,7 @@ function trainingCalendar(month,value,ui){
     const number='<span class="calendar-number">'+day+'</span>';
     if(!inMonth) return '<div class="'+css+'" aria-hidden="true">'+number+'</div>';
     const label=date+' 교육 일정 '+events.length+'건';
-    return '<button type="button" class="'+css+'" data-action="listening-edit:training-day:'+date+
+    return '<button type="button" class="'+css+'" data-action="listening-training-day:'+date+
       '" aria-label="'+label+'"'+(date===today?' aria-current="date"':'')+'>'+number+
       events.map(title=>'<span class="calendar-event">'+e(title)+'</span>').join('')+'</button>';
   }).join('');

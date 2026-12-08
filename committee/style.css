@@ -175,6 +175,8 @@ dialog:has(.listening-paper-preview) .dialog-body{padding:8px}
 .training-calendar .calendar-day{min-height:58px;gap:2px}
 .training-calendar .calendar-event{background:#eaf0f9;color:#254775;width:100%}
 .training-calendar .listening-card{border-top:1px solid var(--line)}
+.training-day-list{display:grid;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.training-day-list li{padding:9px 11px;background:#eaf0f9;border-radius:8px;color:#254775;overflow-wrap:anywhere}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body:has(.listening-main){background:#fff}

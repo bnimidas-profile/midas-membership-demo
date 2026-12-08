@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=62faf779c94e';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=62faf779c94e';
-import {openStore} from './storage.js?v=62faf779c94e';
-import {listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningScreen,listeningWeek,replaceTrainingDay,validListeningDate,validListeningMonth} from './listening.js?v=62faf779c94e';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=62faf779c94e';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=62faf779c94e';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=16bf06bb8def';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=16bf06bb8def';
+import {openStore} from './storage.js?v=16bf06bb8def';
+import {listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningWeek,replaceTrainingDay,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=16bf06bb8def';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=16bf06bb8def';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=16bf06bb8def';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -41,6 +41,7 @@ function syncNavigation(){
   query=list?.query||'';
   boardFileQuery=route()==='board'?list?.boardFileQuery||'':'';
   render();
+  if(route()==='listening'&&!canOpen('listening')) listeningDenied();
   window.scrollTo(0,mpeMember?0:list?.scroll||0);
 }
 const icon=(symbol)=>`<span class="symbol" aria-hidden="true">${symbol}</span>`;
@@ -50,7 +51,7 @@ const search=label=>`<label class="search"><span aria-hidden="true">⌕</span><i
 const dateInput=()=>`<label class="date-field">주간회의 날짜 <input type="date" id="meeting" value="${e(meeting)}"></label>`;
 const visible=()=>config(state).menu.filter(id=>entries.some(([key])=>key===id));
 const canOpen=id=>id==='settings'?admin():id==='traffic'?!store.demo&&visible().includes('board'):
-  id==='listening'?visible().includes('board'):
+  id==='listening'?visible().includes('board')&&(store.demo||store.listeningPrivate&&store.listeningAccess):
   ['home','all','alerts','schedule','history'].includes(id)||visible().includes(id);
 function notify(message){
   const toast=document.querySelector('#toast');
@@ -299,19 +300,26 @@ function boardShortcuts(){
     .map(([id,label,symbol])=>btn(icon(symbol)+e(label),'go:'+id,'menu-tile'))
     .join('');
   const calculator=canOpen('traffic')?btn(icon('▦')+'트래픽라이트 계산기','traffic-open','menu-tile'):'';
-  const listening=canOpen('listening')?btn(icon('▤')+'경청표','listening-open','menu-tile'):'';
+  const listening=btn(icon('▤')+'경청표','listening-open','menu-tile');
   return shortcuts||calculator||listening?`<div class="menu-grid board-shortcuts" aria-label="업무 바로가기">${shortcuts}${calculator}${listening}</div>`:'';
 }
 function openBoardPage(page){
+  if(page==='listening'&&!canOpen(page)) return listeningDenied();
   if(route()!=='board'||!canOpen(page)) return;
   window.history.replaceState({...window.history.state,trafficBoard:{query,boardFileQuery,scroll:window.scrollY}},'');
   window.history.pushState({fromTrafficBoard:true},'','#'+page);
   syncNavigation();
   if(page==='listening') refreshSharedState();
 }
+function listeningDenied(){
+  const pending=admin()&&!store.demo&&!store.listeningPrivate;
+  return modal(pending?'경청표 보안 설정 필요':'경청표 접근 권한 없음',
+    pending?'<p>운영 데이터베이스에 경청표 소유자 설정을 적용한 뒤 열 수 있습니다.</p>':
+      '<p>경청표는 지정된 소유자만 열 수 있습니다.</p>');
+}
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=62faf779c94e"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=16bf06bb8def"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -350,6 +358,16 @@ function editListening(view,memberId){
     const row=view==='member'?{...editor.row,rosterDetails:{...editor.row.rosterDetails,[memberId]:values}}:{...editor.row,...values};
     await save([upsert('board',row)]);
   });
+}
+function showListeningTrainingDay(date){
+  if(!canOpen('listening')||!validListeningDate(date)) return;
+  const month=date.slice(0,7);
+  const training=listeningRecord(state,listeningMonth,month)?.training;
+  const entries=trainingSchedule(training,month).days.get(date)||[];
+  modal(e(date)+' 교육 일정',
+    (entries.length?'<ul class="training-day-list">'+entries.map(entry=>'<li>'+e(entry)+'</li>').join('')+'</ul>':
+      empty('이 날짜에 등록된 교육 일정이 없습니다.'))+
+    btn('이 날짜 일정 수정','listening-edit:training-day:'+date,'primary'));
 }
 function importListening(){
   if(store.demo||!canOpen('listening')) return;
@@ -1253,8 +1271,9 @@ async function action(value){
     return;
   }
   if(type==='listening-import') return importListening();
-  if(['listening-preview','listening-html'].includes(type)&&route()==='listening') return showListeningPaper(type==='listening-html');
-  if(type==='listening-guest'&&route()==='listening'&&visitorTypes[a]){
+  if(type==='listening-training-day'&&route()==='listening') return showListeningTrainingDay(a);
+  if(['listening-preview','listening-html'].includes(type)&&route()==='listening'&&canOpen('listening')) return showListeningPaper(type==='listening-html');
+  if(type==='listening-guest'&&route()==='listening'&&canOpen('listening')&&visitorTypes[a]){
     return edit('visitors','',{date:listeningDay(),type:visitorTypes[a]});
   }
   if(type==='traffic-back'&&route()==='traffic') return go('board');
