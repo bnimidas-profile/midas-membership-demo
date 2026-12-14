@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=873b31b9c709';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=6da84d2ae6f9';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
@@ -27,7 +27,22 @@ function localBallot(key,agenda,choice){
     yes:Number(selected==='승인'),no:Number(selected==='거절'),legacyAbstain:Number(selected==='기권')};
 }
 export async function openStore() {
-  const config=await fetch('./deployment.json',{cache:'no-store'}).then(response=>{if(!response.ok) throw Error('배포 설정을 읽을 수 없습니다.'); return response.json();});
+  const controller=new AbortController();
+  let timer;
+  const deadline=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{
+      const error=Error('서버 연결 시간이 초과되었습니다. 다시 시도해 주세요.');
+      reject(error);
+      controller.abort(error);
+    },15000);
+  });
+  try {return await Promise.race([loadStore(controller.signal),deadline]);}
+  finally {clearTimeout(timer);}
+}
+async function loadStore(signal){
+  const response=await fetch('./deployment.json',{cache:'no-store',signal});
+  if(!response.ok) throw Error('배포 설정을 읽을 수 없습니다. 다시 시도해 주세요.');
+  const config=await response.json();
   if(config.mode==='demo') {
     let state=JSON.parse(localStorage.getItem(key)||'null')||seed();
     state.members=state.members.map(member=>{
@@ -51,17 +66,26 @@ export async function openStore() {
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=873b31b9c709');
+  const {createClient}=await import('./supabase-client.js?v=6da84d2ae6f9');
+  if(signal.aborted) throw signal.reason;
   const client=createClient(config.supabaseUrl,config.publishableKey);
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});
     if(error) throw error;
   };
   const logout=async()=>{await client.auth.signOut(); location.replace(location.href.split('#')[0]);};
-  const {data:{session}}=await client.auth.getSession();
+  const {data:{session},error:authError}=await client.auth.getSession();
+  if(signal.aborted) throw signal.reason;
+  const sessionEnded=authError?.name==='AuthSessionMissingError'||
+    ['session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(authError?.code);
+  if(authError&&!sessionEnded){
+    throw Error('로그인 상태를 확인하지 못했습니다. 다시 시도해 주세요.');
+  }
   if(!session) return {login};
-  const {data,error}=await client.rpc('membership_read');
-  if(error) return {denied:true,logout};
+  const request=client.rpc('membership_read');
+  const {data,error}=await (request.abortSignal?.(signal)??request);
+  if(error?.code==='42501') return {denied:true,logout};
+  if(error||!data?.state) throw Error('서버에서 업무 데이터를 가져오지 못했습니다. 다시 시도해 주세요.');
   let revision=data.revision;
   const rpc=async(name,args)=>{
     const {data,error}=await client.rpc(name,args);

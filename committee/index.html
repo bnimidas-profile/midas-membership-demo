@@ -10,13 +10,30 @@
 <meta name="apple-mobile-web-app-title" content="BNI membership">
 <link rel="apple-touch-icon" href="icon-192.png?v=5">
 <link rel="icon" type="image/png" href="icon-192.png?v=5">
-<link rel="stylesheet" href="style.css?v=873b31b9c709">
+<link rel="stylesheet" href="style.css?v=6da84d2ae6f9">
 <title>BNI membership · 미다스 멤버십위원회</title>
 </head>
 <body>
-<div id="app"><div class="loading" role="status"><img src="icon-512.png?v=5" width="240" height="240" alt="BNI membership"><span class="busy-spinner" aria-hidden="true"></span><p>로딩 중…</p></div></div>
+<div id="app"><div id="startup" class="loading"><img src="icon-512.png?v=5" width="240" height="240" alt="BNI membership"><span id="startup-spinner" class="busy-spinner" aria-hidden="true"></span><p id="startup-message" role="status">로딩 중…</p><button id="startup-retry" type="button" class="primary" hidden>다시 시도</button></div></div>
 <dialog id="dialog"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js?v=873b31b9c709"></script>
+<script>
+  const startup = document.querySelector('#startup');
+  const retryStartup = document.querySelector('#startup-retry');
+  function showStartupError(message) {
+    if (!startup.isConnected || !retryStartup.hidden) return;
+    clearTimeout(startupWatchdog);
+    document.querySelector('#startup-spinner').hidden = true;
+    document.querySelector('#startup-message').textContent = message;
+    retryStartup.hidden = false;
+  }
+  const startupWatchdog = setTimeout(() => showStartupError('앱을 여는 데 시간이 오래 걸립니다. 연결을 확인하고 다시 시도해 주세요.'), 23000);
+  retryStartup.addEventListener('click', () => location.reload());
+  window.addEventListener('midas-startup-error', event => showStartupError(event.detail));
+  document.addEventListener('error', event => {
+    if (event.target.id === 'app-entry') showStartupError('앱 파일을 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.');
+  }, true);
+</script>
+<script id="app-entry" type="module" src="app.js?v=6da84d2ae6f9"></script>
 </body>
 </html>
