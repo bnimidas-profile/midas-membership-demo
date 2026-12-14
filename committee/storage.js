@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=6da84d2ae6f9';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=9a709eb4e79d';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
@@ -28,18 +28,23 @@ function localBallot(key,agenda,choice){
 }
 export async function openStore() {
   const controller=new AbortController();
+  let stage='CONFIG';
   let timer;
   const deadline=new Promise((_,reject)=>{
     timer=setTimeout(()=>{
-      const error=Error('서버 연결 시간이 초과되었습니다. 다시 시도해 주세요.');
+      const error=Object.assign(Error('서버 연결 시간이 초과되었습니다.'),{startupCode:stage+'-TIMEOUT'});
       reject(error);
       controller.abort(error);
     },15000);
   });
-  try {return await Promise.race([loadStore(controller.signal),deadline]);}
+  try {return await Promise.race([loadStore(controller.signal,next=>{stage=next;}),deadline]);}
+  catch(error){
+    if(error.startupCode) throw error;
+    throw Object.assign(Error(error.message,{cause:error}),{startupCode:stage+'-ERROR'});
+  }
   finally {clearTimeout(timer);}
 }
-async function loadStore(signal){
+async function loadStore(signal,setStage){
   const response=await fetch('./deployment.json',{cache:'no-store',signal});
   if(!response.ok) throw Error('배포 설정을 읽을 수 없습니다. 다시 시도해 주세요.');
   const config=await response.json();
@@ -66,9 +71,16 @@ async function loadStore(signal){
     }};
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
-  const {createClient}=await import('./supabase-client.js?v=6da84d2ae6f9');
+  setStage('APP');
+  const {createClient}=await import('./supabase-client.js?v=9a709eb4e79d');
   if(signal.aborted) throw signal.reason;
-  const client=createClient(config.supabaseUrl,config.publishableKey);
+  setStage('AUTH');
+  const client=createClient(config.supabaseUrl,config.publishableKey,{global:{fetch:(input,options)=>{
+    const requestSignal=options?.signal??input?.signal;
+    const combinedSignal=requestSignal&&requestSignal!==signal?
+      (AbortSignal.any?.([requestSignal,signal])??requestSignal):signal;
+    return fetch(input,{...options,signal:combinedSignal});
+  }}});
   const login=async()=>{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});
     if(error) throw error;
@@ -82,6 +94,7 @@ async function loadStore(signal){
     throw Error('로그인 상태를 확인하지 못했습니다. 다시 시도해 주세요.');
   }
   if(!session) return {login};
+  setStage('DATA');
   const request=client.rpc('membership_read');
   const {data,error}=await (request.abortSignal?.(signal)??request);
   if(error?.code==='42501') return {denied:true,logout};
