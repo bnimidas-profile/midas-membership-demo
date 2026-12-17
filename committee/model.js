@@ -65,6 +65,8 @@ export function visibleVotes(state){
 export function orderedMembers(state){
   const number=row=>Number(row.listeningNumber)>0?Number(row.listeningNumber):Infinity;
   return live(state.members).sort((a,b)=>(number(a)-number(b))||
+    Number(Boolean(a.admissionId))-Number(Boolean(b.admissionId))||
+    (a.admissionId&&b.admissionId?(a.createdAt||'').localeCompare(b.createdAt||'','en'):0)||
     a.id.localeCompare(b.id,'en',{numeric:true}));
 }
 export const isWithdrawn=status=>status==='탈회'||status==='탈퇴';
@@ -434,5 +436,21 @@ export function applyChanges(state, changes, actor, now=new Date().toISOString()
     }
     next.audit.push(entry);
   }
-  return next;
+  let result=next;
+  for(const {table,row} of changes){
+    if(table!=='admissions') continue;
+    const application=result.admissions.find(item=>item.id===row.id);
+    const name=String(application.name??'').trim();
+    if(application.deleted||application.status!=='승인'||!name||result.members.some(member=>
+      member.admissionId===application.id||trafficName(member.name)===trafficName(name))) continue;
+    const numbers=live(result.members).map(member=>Number(member.listeningNumber)||0);
+    const hasUnnumbered=chapterRoster(result).some(member=>!Number(member.listeningNumber));
+    const member={
+      id:crypto.randomUUID(),admissionId:application.id,name,company:application.company||'',specialty:application.specialty||'',
+      status:'활동',listeningNumber:hasUnnumbered?null:Math.max(0,...numbers)+1,
+      joined:application.approvedOn||application.date||localDate(new Date(now)),createdAt:now,
+    };
+    result=applyChanges(result,[{table:'members',row:member}],actor,now);
+  }
+  return result;
 }

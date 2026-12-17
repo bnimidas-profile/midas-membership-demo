@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=9a709eb4e79d';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=9a709eb4e79d';
-import {openStore} from './storage.js?v=9a709eb4e79d';
-import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=9a709eb4e79d';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=9a709eb4e79d';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=9a709eb4e79d';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=435657e06497';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=435657e06497';
+import {openStore} from './storage.js?v=435657e06497';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=435657e06497';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=435657e06497';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=435657e06497';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=9a709eb4e79d"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=435657e06497"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);

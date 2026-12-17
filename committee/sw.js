@@ -1,5 +1,5 @@
-const cacheName='midas-shell-9a709eb4e79d';
-const files=['./','./index.html','./app.js?v=9a709eb4e79d','./model.js?v=9a709eb4e79d','./storage.js?v=9a709eb4e79d','./forms.js?v=9a709eb4e79d','./media.js?v=9a709eb4e79d','./listening.js?v=9a709eb4e79d','./listening-paper.js?v=9a709eb4e79d','./listening-paper.css?v=9a709eb4e79d','./listening-paper-logo.png?v=9a709eb4e79d','./style.css?v=9a709eb4e79d','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
+const cacheName='midas-shell-435657e06497';
+const files=['./','./index.html','./app.js?v=435657e06497','./model.js?v=435657e06497','./storage.js?v=435657e06497','./forms.js?v=435657e06497','./media.js?v=435657e06497','./listening.js?v=435657e06497','./listening-paper.js?v=435657e06497','./listening-paper.css?v=435657e06497','./listening-paper-logo.png?v=435657e06497','./style.css?v=435657e06497','./manifest.webmanifest','./icon-192.png?v=5','./icon-512.png?v=5'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
   await cache.addAll(files);
