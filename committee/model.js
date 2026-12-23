@@ -54,7 +54,7 @@ export const seed = () => {
   };
 };
 export const live = rows => (rows || []).filter(row=>!row.deleted);
-export const ballotChoices=['승인','거절'];
+export const ballotChoices=['찬성','반대'];
 export const sampleVote={
   id:'sample-committee-approval',name:'[샘플] 다음 정기모임 안건 연습',status:'진행 중',notes:'연습용 안건입니다.',
 };

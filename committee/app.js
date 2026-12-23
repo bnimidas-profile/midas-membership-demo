@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=ac26a494a0f4';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=ac26a494a0f4';
-import {openStore} from './storage.js?v=ac26a494a0f4';
-import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=ac26a494a0f4';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=ac26a494a0f4';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=ac26a494a0f4';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=61ed21ffbd67';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=61ed21ffbd67';
+import {openStore} from './storage.js?v=61ed21ffbd67';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=61ed21ffbd67';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=61ed21ffbd67';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=61ed21ffbd67';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=ac26a494a0f4"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=61ed21ffbd67"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -1250,21 +1250,20 @@ async function openBallot(id){
   if(!row) return;
   const details=[row.date,row.notes].filter(Boolean).map(value=>`<p>${e(value)}</p>`).join('');
   const management=live(state.votes).some(vote=>vote.id===id)?btn('안건 수정','edit:votes:'+id):'';
-  const legacy=[['승인',row.yes],['거절',row.no],['기권',row.abstain]];
+  const legacy=[['찬성',row.yes],['반대',row.no],['기권',row.abstain]];
   const previous=legacy.some(([,count])=>Number(count)>0)
     ?`<p>기존 수기 결과 · ${legacy.map(([label,count])=>label+' '+e(count||0)+'표').join(' · ')}</p>`:'';
   modal(e(row.name),details+previous+`<div id="ballot-panel" aria-live="polite">투표를 불러오는 중…</div>`+management);
   const panel=dialog.querySelector('#ballot-panel');
   const draw=result=>{
-    const totals=[['찬성',result.yes,result.yesVoters],['거절',result.no,result.noVoters]];
+    const totals=[['찬성',result.yes,result.yesVoters],['반대',result.no,result.noVoters]];
     const results=totals.map(([label,count,voters])=>{
       const names=voters?.length?`<ul role="list">${voters.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';
       return `<div class="ballot-result">${label}<strong>${e(count)}표</strong>${names}</div>`;
     }).join('');
     const namesPending=!result.yesVoters||!result.noVoters;
     const namesNotice=namesPending?'<p class="notice">서버의 투표 설정을 업데이트하면 이름을 볼 수 있습니다.</p>':'';
-    const choice=({'찬성':'승인','반대':'거절'})[result.choice]||result.choice;
-    const mine=choice?`<p>내 투표 · <strong>${e(choice)}</strong></p>`:'';
+    const mine=result.choice?`<p>내 투표 · <strong>${e(result.choice)}</strong></p>`:'';
     const practice=result.localPractice?'<p class="notice">연습 투표는 현재 기기에만 저장됩니다.</p>':'';
     const abstained=result.legacyAbstain||result.abstain;
     const historical=abstained?`<p>이전 기권 ${e(abstained)}표</p>`:'';
@@ -1275,7 +1274,7 @@ async function openBallot(id){
     const button=event.target.closest('[data-action]');
     if(button?.dataset.action!=='ballot-submit:'+id||button.disabled) return;
     const selected=panel.querySelector('input:checked');
-    if(!selected){notify('승인 또는 거절을 선택하세요.');return;}
+    if(!selected){notify('찬성 또는 반대를 선택하세요.');return;}
     button.disabled=true;
     try {
       const result=await withBusy('투표 저장 중…',()=>store.ballot(id,selected.value));
