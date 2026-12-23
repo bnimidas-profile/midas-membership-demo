@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=435657e06497';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=435657e06497';
-import {openStore} from './storage.js?v=435657e06497';
-import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=435657e06497';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=435657e06497';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=435657e06497';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=ac26a494a0f4';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=ac26a494a0f4';
+import {openStore} from './storage.js?v=ac26a494a0f4';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=ac26a494a0f4';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=ac26a494a0f4';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=ac26a494a0f4';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=435657e06497"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=ac26a494a0f4"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -1256,15 +1256,20 @@ async function openBallot(id){
   modal(e(row.name),details+previous+`<div id="ballot-panel" aria-live="polite">투표를 불러오는 중…</div>`+management);
   const panel=dialog.querySelector('#ballot-panel');
   const draw=result=>{
-    const totals=ballotChoices.map((label,index)=>[label,index===0?result.yes:result.no]);
-    const results=totals.map(([label,count])=>`<span>${label}<strong>${e(count)}표</strong></span>`).join('');
+    const totals=[['찬성',result.yes,result.yesVoters],['거절',result.no,result.noVoters]];
+    const results=totals.map(([label,count,voters])=>{
+      const names=voters?.length?`<ul role="list">${voters.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';
+      return `<div class="ballot-result">${label}<strong>${e(count)}표</strong>${names}</div>`;
+    }).join('');
+    const namesPending=!result.yesVoters||!result.noVoters;
+    const namesNotice=namesPending?'<p class="notice">서버의 투표 설정을 업데이트하면 이름을 볼 수 있습니다.</p>':'';
     const choice=({'찬성':'승인','반대':'거절'})[result.choice]||result.choice;
     const mine=choice?`<p>내 투표 · <strong>${e(choice)}</strong></p>`:'';
     const practice=result.localPractice?'<p class="notice">연습 투표는 현재 기기에만 저장됩니다.</p>':'';
     const abstained=result.legacyAbstain||result.abstain;
     const historical=abstained?`<p>이전 기권 ${e(abstained)}표</p>`:'';
-    const form=result.status==='진행 중'&&result.total<5&&!result.choice?`<fieldset class="ballot-choices"><legend>내 선택</legend>${totals.map(([label])=>`<label><input type="radio" name="ballot-choice" value="${label}"> ${label}</label>`).join('')}${btn('투표 제출','ballot-submit:'+id,'primary')}</fieldset>`:'';
-    panel.innerHTML=`<p>참여 ${e(result.total)} / 5명 · ${e(result.status)}</p><div class="ballot-results">${results}</div>${historical}${mine}${practice}${form}`;
+    const form=result.status==='진행 중'&&result.total<5&&!result.choice?`<p class="notice">투표자 이름과 선택은 위원에게 공개됩니다.</p><fieldset class="ballot-choices"><legend>내 선택</legend>${ballotChoices.map(label=>`<label><input type="radio" name="ballot-choice" value="${label}"> ${label}</label>`).join('')}${btn('투표 제출','ballot-submit:'+id,'primary')}</fieldset>`:'';
+    panel.innerHTML=`<p>참여 ${e(result.total)} / 5명 · ${e(result.status)}</p><div class="ballot-results" role="group" aria-label="투표 결과">${results}</div>${namesNotice}${historical}${mine}${practice}${form}`;
   };
   panel.addEventListener('click',async event=>{
     const button=event.target.closest('[data-action]');

@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=435657e06497';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=ac26a494a0f4';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
@@ -10,7 +10,7 @@ function visibleWorkspace(data){
     audit:data.state.audit.filter(entry=>entry.table!=='board'||
       !privateListeningRecord(entry.before)&&!privateListeningRecord(entry.after)&&!privateListeningRecord({id:entry.recordId}))};
 }
-function localBallot(key,agenda,choice){
+function localBallot(key,agenda,choice,voterName){
   if(!agenda) throw Error('투표 안건을 찾을 수 없습니다.');
   const ballots=JSON.parse(localStorage.getItem(key)||'[]');
   const own=ballots.find(row=>row.id===agenda.id);
@@ -24,7 +24,8 @@ function localBallot(key,agenda,choice){
   const saved=own?.choice||choice;
   const selected=({'찬성':'승인','반대':'거절'})[saved]||saved;
   return {status:agenda.status,choice:selected,total:Number(Boolean(selected)),
-    yes:Number(selected==='승인'),no:Number(selected==='거절'),legacyAbstain:Number(selected==='기권')};
+    yes:Number(selected==='승인'),no:Number(selected==='거절'),legacyAbstain:Number(selected==='기권'),
+    yesVoters:selected==='승인'?[voterName]:[],noVoters:selected==='거절'?[voterName]:[]};
 }
 export async function openStore() {
   const controller=new AbortController();
@@ -64,7 +65,7 @@ async function loadStore(signal,setStage){
       localStorage.setItem(key,JSON.stringify(state));
       return state;
     },ballot(id,choice){
-      return localBallot(key+'-ballots',visibleVotes(state).find(row=>row.id===id),choice);
+      return localBallot(key+'-ballots',visibleVotes(state).find(row=>row.id===id),choice,'가상 위원');
     },auditFiles(id){
       const entry=state.audit.find(row=>row.id===id);
       return entry?.filesBefore&&{before:entry.filesBefore,after:entry.filesAfter};
@@ -72,7 +73,7 @@ async function loadStore(signal,setStage){
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
   setStage('APP');
-  const {createClient}=await import('./supabase-client.js?v=435657e06497');
+  const {createClient}=await import('./supabase-client.js?v=ac26a494a0f4');
   if(signal.aborted) throw signal.reason;
   setStage('AUTH');
   const client=createClient(config.supabaseUrl,config.publishableKey,{global:{fetch:(input,options)=>{
@@ -130,7 +131,7 @@ async function loadStore(signal,setStage){
     const {data,error}=await client.rpc('membership_ballot',{vote_id:id,ballot_choice:choice});
     if(error&&id===sampleVote.id&&(error.code==='PGRST202'||
       error.code==='P0001'&&error.message==='투표 안건을 찾을 수 없습니다.')){
-      return {...localBallot(key+'-sample-'+session.user.id,sampleVote,choice),localPractice:true};
+      return {...localBallot(key+'-sample-'+session.user.id,sampleVote,choice,'나'),localPractice:true};
     }
     if(error) throw Error(error.code==='PGRST202'?'공동 투표를 사용하려면 Supabase에 투표 설정을 적용해야 합니다.':error.message);
     return data;
