@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=61ed21ffbd67';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=61ed21ffbd67';
-import {openStore} from './storage.js?v=61ed21ffbd67';
-import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=61ed21ffbd67';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=61ed21ffbd67';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=61ed21ffbd67';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=256c102f9b94';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=256c102f9b94';
+import {openStore} from './storage.js?v=256c102f9b94';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=256c102f9b94';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=256c102f9b94';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=256c102f9b94';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=61ed21ffbd67"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=256c102f9b94"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -1253,10 +1253,20 @@ async function openBallot(id){
   const legacy=[['찬성',row.yes],['반대',row.no],['기권',row.abstain]];
   const previous=legacy.some(([,count])=>Number(count)>0)
     ?`<p>기존 수기 결과 · ${legacy.map(([label,count])=>label+' '+e(count||0)+'표').join(' · ')}</p>`:'';
-  modal(e(row.name),details+previous+`<div id="ballot-panel" aria-live="polite">투표를 불러오는 중…</div>`+management);
+  modal(e(row.name),details+previous+`<div id="ballot-panel"><div class="ballot-summary" aria-live="polite">투표를 불러오는 중…</div><div class="ballot-form"></div></div>`+management);
   const panel=dialog.querySelector('#ballot-panel');
+  const summary=panel.querySelector('.ballot-summary');
+  const form=panel.querySelector('.ballot-form');
+  const isOpen=()=>panel.isConnected&&dialog.open;
+  let latest;
+  let summaryMarkup;
+  let submitting=false;
+  let submissionCount=0;
   const draw=result=>{
+    latest=result;
     const totals=[['찬성',result.yes,result.yesVoters],['반대',result.no,result.noVoters]];
+    const majority=totals.find(([,count])=>count>=3);
+    const decision=majority?`<p><strong class="pill ${majority[0]==='찬성'?'green':'red'}">결과 확정 · ${majority[0]} ${e(majority[1])}표</strong></p>`:'';
     const results=totals.map(([label,count,voters])=>{
       const names=voters?.length?`<ul role="list">${voters.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';
       return `<div class="ballot-result">${label}<strong>${e(count)}표</strong>${names}</div>`;
@@ -1267,29 +1277,52 @@ async function openBallot(id){
     const practice=result.localPractice?'<p class="notice">연습 투표는 현재 기기에만 저장됩니다.</p>':'';
     const abstained=result.legacyAbstain||result.abstain;
     const historical=abstained?`<p>이전 기권 ${e(abstained)}표</p>`:'';
-    const form=result.status==='진행 중'&&result.total<5&&!result.choice?`<p class="notice">투표자 이름과 선택은 위원에게 공개됩니다.</p><fieldset class="ballot-choices"><legend>내 선택</legend>${ballotChoices.map(label=>`<label><input type="radio" name="ballot-choice" value="${label}"> ${label}</label>`).join('')}${btn('투표 제출','ballot-submit:'+id,'primary')}</fieldset>`:'';
-    panel.innerHTML=`<p>참여 ${e(result.total)} / 5명 · ${e(result.status)}</p><div class="ballot-results" role="group" aria-label="투표 결과">${results}</div>${namesNotice}${historical}${mine}${practice}${form}`;
+    const markup=`<p>참여 ${e(result.total)} / 5명 · ${e(result.status)}</p>${decision}<div class="ballot-results" role="group" aria-label="투표 결과">${results}</div>${namesNotice}${historical}${mine}${practice}`;
+    if(markup!==summaryMarkup){
+      summary.innerHTML=markup;
+      summaryMarkup=markup;
+    }
+    if(result.status!=='진행 중'||result.total>=5||result.choice) form.replaceChildren();
+    else if(!form.firstChild){
+      form.innerHTML=`<p class="notice">투표자 이름과 선택은 위원에게 공개됩니다.</p><fieldset class="ballot-choices"><legend>내 선택</legend>${ballotChoices.map(label=>`<label><input type="radio" name="ballot-choice" value="${label}"> ${label}</label>`).join('')}${btn('투표 제출','ballot-submit:'+id,'primary')}</fieldset>`;
+    }
+  };
+  const refresh=async()=>{
+    if(!isOpen()||latest?.status!=='진행 중') return;
+    if(!document.hidden&&!submitting){
+      const before=submissionCount;
+      try {
+        const result=await store.ballot(id);
+        if(isOpen()&&before===submissionCount) draw(result);
+      } catch { /* Retry on the next refresh. */ }
+    }
+    if(isOpen()&&latest?.status==='진행 중') setTimeout(refresh,3000);
   };
   panel.addEventListener('click',async event=>{
     const button=event.target.closest('[data-action]');
     if(button?.dataset.action!=='ballot-submit:'+id||button.disabled) return;
     const selected=panel.querySelector('input:checked');
     if(!selected){notify('찬성 또는 반대를 선택하세요.');return;}
+    submissionCount++;
+    submitting=true;
     button.disabled=true;
     try {
       const result=await withBusy('투표 저장 중…',()=>store.ballot(id,selected.value));
-      if(panel.isConnected&&dialog.open) draw(result);
+      if(isOpen()) draw(result);
       notify('내 투표를 제출했습니다.');
     } catch(error){
-      if(panel.isConnected&&dialog.open) notify(error.message);
+      if(isOpen()) notify(error.message);
       button.disabled=false;
-    }
+    } finally {submitting=false;}
   });
   try {
     const result=await withBusy('투표 불러오는 중…',()=>store.ballot(id));
-    if(panel.isConnected&&dialog.open) draw(result);
+    if(isOpen()){
+      draw(result);
+      if(!store.demo&&!result.localPractice&&result.status==='진행 중') setTimeout(refresh,3000);
+    }
   } catch(error){
-    if(panel.isConnected&&dialog.open) panel.textContent=error.message;
+    if(isOpen()) summary.textContent=error.message;
   }
 }
 async function action(value){
