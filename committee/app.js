@@ -1,9 +1,9 @@
-import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=256c102f9b94';
-import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=256c102f9b94';
-import {openStore} from './storage.js?v=256c102f9b94';
-import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=256c102f9b94';
-import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=256c102f9b94';
-import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=256c102f9b94';
+import {chapterRoster,currentMembers,changedAuditFields,ballotChoices,visibleVotes,isWithdrawn,isWithdrawalTransition,withdrawalVisit,calendarDays,shiftCalendarMonth,memberPatchChanges,memberPatchTargets,orderedMembers,upcomingMeeting,upcomingMeetingDetails,weeklyMeetingTime,attendanceReport,attendanceFor,attendanceTotals,config,entries,live,localDate,meetingParticipants,menus,nextMeeting,currentRenewal,currentMpe,renewalSchedule,isRenewalApproved,renewalGroups,reportText,automaticMpeScore,mpeCriterionTarget,isMpeTraining,mpeTrainingCompletion,mpeScores,scoreInfo,statuses,trafficMemberScores,trafficScoreColor,visitorTypes,workbookChanges} from './model.js?v=720fd84afa11';
+import {escape as e,fields,formFields,interviewFields,readFields,scheduleFields} from './forms.js?v=720fd84afa11';
+import {openStore} from './storage.js?v=720fd84afa11';
+import {contactBook,listeningClubHistory,listeningClubImport,listeningContactImport,listeningContacts,listeningEditor,listeningImportChanges,listeningMonth,listeningPaperData,listeningRecord,listeningScreen,listeningTraining,listeningWeek,replaceTrainingDay,saveListeningTraining,setListeningContacts,trainingEventMarkup,trainingSchedule,validListeningDate,validListeningMonth} from './listening.js?v=720fd84afa11';
+import {loadListeningPaperAssets,renderListeningPaper} from './listening-paper.js?v=720fd84afa11';
+import {archivedAttachmentGallery,attachmentFields,downloadBoardFile,openAttachmentViewer,previewAttachmentFiles,previewBoardFile,readAttachments,readBoardFile,readRenewalAttachments,reportPng} from './media.js?v=720fd84afa11';
 
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -319,7 +319,7 @@ function listeningDenied(){
 }
 function trafficCalculator(){
   return `<div class="traffic-toolbar">${btn('← 업무보드','traffic-back','text-button')}<h1>트래픽라이트 계산기</h1></div>
-    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=256c102f9b94"></iframe>`;
+    <iframe class="traffic-frame" title="트래픽라이트 계산기" src="traffic.html?v=720fd84afa11"></iframe>`;
 }
 const listeningDay=()=>listeningDate||upcomingMeeting(state);
 const listeningPeriod=()=>listeningCalendarMonth||listeningDay().slice(0,7);
@@ -1485,11 +1485,24 @@ async function action(value){
   if(type==='roles'){
     if(store.demo) return modal('위원 권한','<p>가상 작업 공간입니다. 공동 사용 환경에서는 승인된 Google 계정에 관리자 또는 위원 역할을 설정합니다.</p>');
     const rows=await withBusy('위원 권한 불러오는 중…',()=>store.roles());
-    return modal('위원 권한',rows.map(row=>`<label class="field"><span>${e(row.email)}</span><select name="role-${e(row.user_id)}" ${row.user_id===store.userId?'disabled':''}>${(row.role==='admin'?['admin']:['member','revoked']).map(role=>`<option ${row.role===role?'selected':''} value="${role}">${{admin:'관리자',member:'위원',revoked:'접근 차단'}[role]}</option>`).join('')}</select></label>`).join('')+btn('위원 추가 및 가입 대기 목록','pending-members'),async form=>{
+    return modal('위원 권한',rows.map(row=>`<label class="field"><span>${e(row.email)}</span><select name="role-${e(row.user_id)}" ${row.user_id===store.userId?'disabled':''}>${(row.role==='admin'?['admin']:['member','revoked']).map(role=>`<option ${row.role===role?'selected':''} value="${role}">${{admin:'관리자',member:'위원',revoked:'접근 차단'}[role]}</option>`).join('')}</select></label>`).join('')+btn('위원 추가 및 가입 대기 목록','pending-members')+btn('투표 표시 이름','vote-names'),async form=>{
       const data=new FormData(form);
       const changes=rows.filter(row=>data.has('role-'+row.user_id)&&data.get('role-'+row.user_id)!==row.role).map(row=>({user_id:row.user_id,role:data.get('role-'+row.user_id)}));
       if(changes.length){await store.setRoles(changes);location.reload();}
       notify('권한을 저장했습니다.');
+    });
+  }
+  if(type==='vote-names'){
+    const rows=await withBusy('위원 이름 불러오는 중…',()=>store.voteNames());
+    return modal('투표 표시 이름',rows.map(row=>`<label class="field">
+      <span>${e(row.email)}${row.profile_name?' · '+e(row.profile_name):''}</span>
+      <input name="${e(row.user_id)}" value="${e(row.display_name||'')}" maxlength="60" placeholder="한글 이름">
+    </label>`).join(''),async form=>{
+      const values=new FormData(form);
+      const changes=rows.map(row=>({user_id:row.user_id,display_name:values.get(row.user_id).trim()}))
+        .filter((row,index)=>row.display_name!==(rows[index].display_name||''));
+      if(changes.length) await store.voteNames(changes);
+      notify('투표 표시 이름을 저장했습니다.');
     });
   }
   if(type==='pending-members'){

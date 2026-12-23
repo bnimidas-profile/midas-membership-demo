@@ -1,4 +1,4 @@
-import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=256c102f9b94';
+import {applyChanges,ballotChoices,demoChapterRole,sampleVote,seed,visibleVotes} from './model.js?v=720fd84afa11';
 const key='midas-fictional-v1';
 const conflict=()=>Object.assign(Error('다른 위원이 먼저 수정했습니다. 최신 기록을 확인한 뒤 변경 내용을 다시 입력해 주세요.'),{code:'40001'});
 const boardFilesUnavailable=()=>Error('운영 데이터베이스에 자료 보관함 설정을 적용한 뒤 파일을 사용할 수 있습니다.');
@@ -73,7 +73,7 @@ async function loadStore(signal,setStage){
   }
   if(!config.supabaseUrl||!config.publishableKey) throw Error('공동 사용 환경 설정이 필요합니다.');
   setStage('APP');
-  const {createClient}=await import('./supabase-client.js?v=256c102f9b94');
+  const {createClient}=await import('./supabase-client.js?v=720fd84afa11');
   if(signal.aborted) throw signal.reason;
   setStage('AUTH');
   const client=createClient(config.supabaseUrl,config.publishableKey,{global:{fetch:(input,options)=>{
@@ -105,6 +105,7 @@ async function loadStore(signal,setStage){
     const {data,error}=await client.rpc(name,args);
     if(error?.code==='40001') throw conflict();
     if(error?.code==='PGRST202'&&['membership_add_board_file','membership_board_file'].includes(name)) throw boardFilesUnavailable();
+    if(error?.code==='PGRST202'&&name==='membership_vote_names') throw Error('Supabase에서 투표 표시 이름 설정 SQL을 먼저 실행해 주세요.');
     if(error) throw Error(error.message);
     return data;
   };
@@ -138,6 +139,7 @@ async function loadStore(signal,setStage){
     if(error) throw Error(error.code==='PGRST202'?'공동 투표를 사용하려면 Supabase에 투표 설정을 적용해야 합니다.':error.message);
     return {...data,choice:ballotLabel(data.choice)};
   },roles:()=>rpc('membership_roles'),setRoles:changes=>rpc('membership_set_roles',{changes}),
+  voteNames:(changes=null)=>rpc('membership_vote_names',{changes}),
   pendingMembers:()=>rpc('membership_pending_members'),
   preapprove:(email,allow)=>rpc('membership_preapprove',{member_email:email,allow_access:allow}),
   auditFiles:id=>rpc('membership_audit_files',{event_id:id}),
