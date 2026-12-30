@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 let data = { reports: {}, selected: "", order: [], excluded: [] };
 let canEdit = false;
-let palmsDraft;
+
 const labels = [
   "출석",
   "리퍼럴",
@@ -117,7 +117,7 @@ function render() {
   $("title").textContent = `${fmt(data.selected)} 트래픽라이트 변동표`;
   $("rankSort").textContent = r.palms ? "챕터 순위" : "본사 순위";
   $("meta").innerHTML =
-    `본사 자료: ${fmt(r.sourceMonth)}<br>배점 기준: 본사 7개 항목 · 100점`;
+    `자료 월: ${fmt(r.sourceMonth)}<br>${r.palms?"PALMS 환산 · 100점":"본사 7개 항목 · 100점"}`;
   let counts = { green: 0, yellow: 0, red: 0, black: 0 };
   rows.forEach((x) => counts[cls(x.total)]++);
   $("metrics").innerHTML = [
@@ -172,7 +172,7 @@ function render() {
           .map((x) => x.name)
       : [];
   $("foot").innerHTML =
-    `<p>자료 출처: ${esc(r.source)} · ${r.palms?"PALMS 실적 및 확인한 항목별 점수로 집계":"총점 및 항목별 점수 원본 반영 (합계 검증 완료)"}</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
+    `<p>자료 출처: ${esc(r.source)} · ${r.palms?"PALMS 실적 기준으로 자동 계산":"총점 및 항목별 점수 원본 반영 (합계 검증 완료)"}</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
 }
 // Minimal self-contained OOXML ZIP reader. No external scripts or uploads.
 async function unzip(buf) {
@@ -235,25 +235,51 @@ function path(t) {
   });
   return a.join("/");
 }
-function palmsSheet(matrix) {
-  const titles = ["이름 (한글)", "이름 (영문)", "출석", "결석", "지각조퇴", "준 T1", "준 T2", "비지터", "1-2-1", "감사장", "CEU"];
+function palmsSheet(matrix, uses1904Dates = false) {
+  const titles = ["이름 (한글)", "이름 (영문)", "출석", "결석", "지각조퇴", "병가", "대리인", "준 T1", "준 T2", "비지터", "1-2-1", "감사장", "CEU"];
   const header = matrix.findIndex(row => titles.every(title => row.includes(title)));
   if (header < 0 || !matrix.slice(0,header).some(row => row.includes("챕터 - 요약 PALMS 리포트"))) return null;
   const chapter = matrix.slice(0,header).find(row => row.some(cell => cell === "챕터:"))?.filter(Boolean).at(-1);
   if (!/^midas(?:\s|$)/i.test(chapter || "") && !chapter?.includes("미다스")) throw Error("미다스 챕터의 요약 PALMS 리포트를 선택하세요.");
   const nameColumn = matrix[header].indexOf(titles[0]);
-  const visitorColumn = matrix[header].indexOf("비지터");
+  const columns = new Map(Array.from(matrix[header],(title,index) => [title,index]));
+  const sponsorColumn = ["스폰서","스폰서 수","Sponsor"].find(title => columns.has(title));
+  const end = matrix.slice(0,header).find(row => row.includes("종료:"))?.filter(Boolean).at(-1) || "";
+  const isoMonth = /^(\d{4}-\d{2})-\d{2}(?:T| |$)/.exec(end)?.[1];
+  const serial = /^\d{4,6}(?:\.\d+)?$/.test(end) ? Math.floor(Number(end)) : null;
+  const dateBase = uses1904Dates ? Date.UTC(1904,0,1) : Date.UTC(1899,11,30);
+  const sourceMonth = isoMonth || (serial ? new Date(dateBase + serial*86400000).toISOString().slice(0,7) : "");
   const seen = new Set();
-  return matrix.slice(header + 1).flatMap(row => {
+  const members = matrix.slice(header + 1).flatMap(row => {
     const name = row[nameColumn]?.normalize("NFC").trim();
     if (!name || ["합","합계","비지터","BNI"].includes(name)) return [];
-    const visitors = row[visitorColumn];
-    if (!/^\d+$/.test(visitors || "") || !Number.isSafeInteger(Number(visitors))) throw Error(name + "의 PALMS 비지터 칸에 0 이상의 정수를 입력하세요.");
+    const number = (title, {missing=false, decimal=false} = {}) => {
+      const raw = row[columns.get(title)]?.trim();
+      if (!raw) {
+        if (missing) return null;
+        throw Error(name + "의 " + title + " 수치를 확인하세요.");
+      }
+      const cleaned = raw.replace(/,/g,"");
+      const value = Number(cleaned);
+      if (!/^\d+(?:\.\d+)?$/.test(cleaned) || value > Number.MAX_SAFE_INTEGER || (!decimal && !Number.isInteger(value))) {
+        throw Error(name + "의 " + title + " 수치를 확인하세요.");
+      }
+      return value;
+    };
+    const absences = number("결석");
+    const meetings = absences + ["출석","지각조퇴","병가","대리인"].reduce((sum,title) => sum + number(title),0);
+    const referrals = number("준 T1") + number("준 T2");
+    const visitors = number("비지터");
+    const oneToOnes = number("1-2-1");
+    const ceu = number("CEU");
+    const thanks = number("감사장",{decimal:true});
+    const sponsor = sponsorColumn ? number(sponsorColumn,{missing:true}) : null;
     const key = searchableName(name);
     if (seen.has(key)) throw Error("중복 이름: " + name);
     seen.add(key);
-    return [{name, visitors:Number(visitors)}];
+    return [{name,meetings,absences,referrals,visitors,oneToOnes,ceu,thanks,sponsor}];
   });
+  return {members,sourceMonth};
 }
 async function parseExcel(file) {
   const bytes = await file.arrayBuffer();
@@ -277,8 +303,8 @@ async function parseExcel(file) {
         }
         return values;
       });
-      const members = palmsSheet(matrix);
-      if (members) return {palms:members};
+      const palms = palmsSheet(matrix);
+      if (palms) return {palms};
     }
     throw Error("챕터 요약 PALMS 리포트를 찾지 못했습니다.");
   }
@@ -299,6 +325,7 @@ async function parseExcel(file) {
         )
       : [];
   let required = ["Rank", "Chapter", "Name", "Total Score", ...fields];
+  const uses1904Dates = ["1","true"].includes(tags(wb,"workbookPr")[0]?.getAttribute("date1904"));
   for (let sh of tags(wb, "sheet")) {
     let id =
         sh.getAttributeNS(
@@ -328,8 +355,8 @@ async function parseExcel(file) {
     );
     if (hi < 0) {
       const columns = [...new Set(matrix.flatMap(row => Object.keys(row)))];
-      const members = palmsSheet(matrix.map(row => columns.map(column => row[column] || "")));
-      if (members) return {palms:members};
+      const palms = palmsSheet(matrix.map(row => columns.map(column => row[column] || "")),uses1904Dates);
+      if (palms) return {palms};
       continue;
     }
     let hdr = Object.fromEntries(
@@ -477,49 +504,53 @@ function replaceReport(sourceMonth, source, rows, palms = false) {
   return true;
 }
 function closePalms() {
-  palmsDraft = undefined;
   $("palmsReview").hidden = true;
   $("palmsRows").replaceChildren();
 }
-function reviewPalms(sourceMonth, source, members) {
-  if (!members.length || members.length > 200) throw Error("PALMS 멤버 목록을 확인해 주세요.");
-  const existing = data.reports[month(sourceMonth,1)];
-  const scores = new Map(existing?.sourceMonth === sourceMonth
-    ? existing.rows.map(row => [searchableName(row.name),row.scores]) : []);
-  palmsDraft = {sourceMonth,source,members};
-  $("palmsMonth").textContent = fmt(month(sourceMonth,1)) + " 배포";
-  $("palmsRows").innerHTML = members.map(({name,visitors}) => {
-    const previous = scores.get(searchableName(name));
-    return `<fieldset class="palms-member"><legend>${esc(name)} · 비지터 ${visitors}명</legend>
-      <div class="palms-fields">${labels.map((label,i) =>
-        `<label>${label} (최대 ${max[i]}점)<input type="number" inputmode="numeric" required min="0" max="${max[i]}" step="1" value="${previous?.[i] ?? ""}"></label>`,
-      ).join("")}</div></fieldset>`;
-  }).join("");
-  $("palmsReview").hidden = false;
-  $("palmsReview").scrollIntoView({block:"start"});
-  status("PALMS 실적 " + members.length + "명을 불러왔습니다.");
+function palmsScores(member, sourceMonth, sponsorScore) {
+  const {meetings,absences,referrals,visitors,oneToOnes,ceu,thanks} = member;
+  const pointsAt = (value, thresholds, step = 5) =>
+    thresholds.filter(threshold => value >= threshold).length * step;
+  const annualFee = sourceMonth >= "2026-10" ? 1300000 : 1100000;
+  return [
+    meetings ? pointsAt((meetings-absences)/meetings,[0.88,0.95]) : 0,
+    meetings ? pointsAt(referrals/meetings,[0.25,0.5,0.75,1,1.25]) : 0,
+    thanks > 0 ? 1 + pointsAt(thanks/annualFee,[2,5,15,30],1) : 0,
+    Math.min(visitors,5)*5,
+    meetings ? pointsAt(oneToOnes/meetings,[0.25,0.5,0.75,1]) : 0,
+    ceu > 0 ? 5 + (meetings && ceu/meetings >= 0.5 ? 5 : 0) : 0,
+    sponsorScore,
+  ];
 }
-$("palmsCancel").onclick = closePalms;
-$("palmsReview").onsubmit = event => {
-  event.preventDefault();
-  if (!canEdit || !palmsDraft) return;
-  const {sourceMonth,source,members} = palmsDraft;
-  const rows = [...$("palmsRows").querySelectorAll("fieldset")].map((section,i) => {
-    const scores = [...section.querySelectorAll("input")].map(input => input.valueAsNumber);
-    return {name:members[i].name,scores,total:scores.reduce((sum,score) => sum + score,0)};
-  });
-  rows.sort((a,b) => b.total - a.total);
+function applyPalms(sourceMonth, source, members) {
+  if (members.length > 200) throw Error("PALMS 멤버 목록을 확인해 주세요.");
+  const existing = data.reports[month(sourceMonth,1)];
+  const sponsorScores = new Map(existing?.sourceMonth === sourceMonth
+    ? existing.rows.map(row => [searchableName(row.name),row.scores[6]]) : []);
+  const rows = members.map(member => {
+    const sponsorScore = member.sponsor === null
+      ? sponsorScores.get(searchableName(member.name)) ?? null
+      : member.sponsor > 0 ? 5 : 0;
+    const scores = palmsScores(member,sourceMonth,sponsorScore);
+    return {name:member.name,visitors:member.visitors,scores,total:scores.reduce((sum,score) => sum + (score ?? 0),0)};
+  }).sort((a,b) => b.total - a.total);
+  if (rows.some(row => row.scores[6] === null)) {
+    $("palmsMonth").textContent = fmt(month(sourceMonth,1)) + " 배포";
+    $("palmsRows").innerHTML = rows.map(({name,visitors,scores,total}) =>
+      `<tr><th scope="row">${esc(name)}</th><td>${visitors}명</td>${scores.map(score => `<td>${score ?? "미확인"}</td>`).join("")}<td><strong>${total}점</strong></td></tr>`,
+    ).join("");
+    $("palmsReview").hidden = false;
+    $("palmsReview").scrollIntoView({block:"start"});
+    status("PALMS " + rows.length + "명의 점수를 계산했습니다. 스폰서 실적이 없는 회원은 미리보기로 표시합니다.");
+    return;
+  }
   let rank = 1;
-  rows.forEach((row,i) => {
-    if (i && row.total !== rows[i-1].total) rank = i + 1;
+  rows.forEach((row,index) => {
+    if (index && row.total !== rows[index-1].total) rank = index + 1;
     row.rank = rank;
   });
-  try {
-    if (replaceReport(sourceMonth,source,rows,true)) closePalms();
-  } catch (error) {
-    status(error.message,true);
-  }
-};
+  replaceReport(sourceMonth,source,rows,true);
+}
 async function importSnapshotFile() {
   const file = $("snapshotFile").files[0];
   if (!file || file.size > 3_000_000)
@@ -565,33 +596,39 @@ $("importSnapshot").onclick = async () => {
     $("snapshotFile").value = "";
   }
 };
-$("import").onclick = async () => {
-  if (!canEdit) return;
-  const file = $("xlsx").files[0],
-    sourceMonth = $("sourceMonth").value;
-  if (!file || !monthFormat.test(sourceMonth)) {
-    status("본사 자료 월과 엑셀 파일을 선택하세요.", true);
+async function importExcel() {
+  if (!canEdit || $("import").disabled) return;
+  const file = $("xlsx").files[0];
+  if (!file) {
+    status("엑셀 파일을 선택하세요.", true);
     return;
   }
   if (file.size > 10_000_000) {
     status("10MB 이하의 엑셀 파일을 선택하세요.", true);
     return;
   }
-  $("import").disabled = true;
+  $("xlsx").disabled = $("import").disabled = true;
   try {
     closePalms();
     const workbook = await parseExcel(file);
+    const sourceMonth = workbook.palms?.sourceMonth || $("sourceMonth").value;
+    if (!monthFormat.test(sourceMonth)) throw Error("본사 자료 월을 선택하세요.");
     const excluded = new Set(data.excluded.map(searchableName));
-    const rows = (workbook.palms ?? workbook.rows).filter(row => !excluded.has(searchableName(row.name)));
+    const rows = (workbook.palms?.members ?? workbook.rows).filter(row => !excluded.has(searchableName(row.name)));
     if (!rows.length) throw Error("활동 멤버가 없습니다.");
-    if (workbook.palms) reviewPalms(sourceMonth,file.name,rows);
+    if (workbook.palms) {
+      $("sourceMonth").value = sourceMonth;
+      applyPalms(sourceMonth,file.name,rows);
+    }
     else replaceReport(sourceMonth,file.name,rows);
   } catch (error) {
     status(error.message, true);
   } finally {
-    $("import").disabled = false;
+    $("xlsx").disabled = $("import").disabled = false;
   }
-};
+}
+$("import").onclick = importExcel;
+$("xlsx").onchange = importExcel;
 $("history").onchange = () => {
   data.selected = $("history").value;
   $("scoreName").value = "";

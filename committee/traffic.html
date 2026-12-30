@@ -396,11 +396,7 @@
         text-decoration: none;
         margin-inline-start: auto;
       }
-      .palms-member { margin: 12px 0; min-width: 0; border: 1px solid #d8dde3; border-radius: 8px; }
-      .palms-member legend { font-weight: 700; }
-      .palms-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 8px; }
-      .palms-fields label { display: grid; gap: 3px; }
-      .palms-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
+      #palmsReview table { min-width: 710px; }
       [hidden] {
         display: none !important;
       }
@@ -476,13 +472,14 @@
         </p>
         <div id="status" class="status" role="status"></div>
       </section>
-      <form class="toolbar screenonly" id="palmsReview" hidden>
-        <h2>PALMS 점수 확인 <span id="palmsMonth"></span></h2>
-        <p>비지터 인원은 엑셀에서 읽었습니다. 같은 달 보고서가 있으면 항목별 점수를 불러옵니다. 공식 기준에 맞게 바뀐 배점을 수정하거나 빈 점수를 입력하세요.</p>
-        <div id="palmsRows"></div>
-        <button type="button" id="palmsCancel">취소</button>
-        <button type="submit" class="primary">점수 적용</button>
-      </form>
+      <section class="toolbar screenonly" id="palmsReview" hidden>
+        <h2>PALMS 자동 계산 <span id="palmsMonth"></span></h2>
+        <p>스폰서 실적이 빠진 회원의 합계는 해당 점수를 제외한 값입니다. 공용 보고서로 저장하려면 같은 엑셀에 <strong>스폰서</strong> 열을 추가하고 신규회원 후원 인원을 입력한 뒤 다시 올리세요. 후원이 없으면 0을 입력하세요.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>이름</th><th>비지터 인원</th><th>출석</th><th>리퍼럴</th><th>감사장</th><th>비지터</th><th>1-2-1</th><th>CEU</th><th>스폰서</th><th>계산 점수</th></tr></thead>
+          <tbody id="palmsRows"></tbody>
+        </table></div>
+      </section>
       <section class="toolbar screenonly" id="scoreResults" hidden aria-labelledby="scoreResultsTitle">
         <h2 id="scoreResultsTitle">점수 검색 결과</h2>
         <p id="scoreResultsCount" role="status"></p>
@@ -518,7 +515,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=4c0aa00926ac" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=4c0aa00926ac" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=113447c49d06" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=113447c49d06" data-traffic-access></script>
   </body>
 </html>
