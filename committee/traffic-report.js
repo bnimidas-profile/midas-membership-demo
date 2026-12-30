@@ -81,7 +81,7 @@ function renderScoreSearch() {
     <div class="score-search-title"><b>${esc(row.name)} · ${fmt(key)}</b>
       <strong class="${cls(row.total)}">총 ${row.total}점</strong></div>
     <dl class="score-breakdown">${labels.map((label, index) =>
-      `<div><dt>${label}</dt><dd>${row.scores[index]===null?"미확인":row.scores[index]+"점"}</dd></div>`).join("")}</dl>
+      `<div><dt>${label}</dt><dd>${row.scores[index] ?? 0}점</dd></div>`).join("")}</dl>
   </article>`).join("");
 }
 function render() {
@@ -167,15 +167,12 @@ function render() {
           : prev
             ? "전월 자료 없음"
             : "비교 자료 없음";
-      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => n===null ? "<td>미확인</td>" : `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
+      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => n===null ? "<td>0</td>" : `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
     })
     .join("");
   let paired = rows.filter((x) => old.has(searchableName(x.name)));
   $("tfoot").innerHTML =
-    `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => {
-      const values = rows.map(x => x.scores[i]).filter(value => value !== null);
-      return `<td>${values.length ? mean(values) : "—"}</td>`;
-    }).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
+    `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => `<td>${mean(rows.map(x => x.scores[i] ?? 0))}</td>`).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
   let added = prev
       ? rows.filter((x) => !old.has(searchableName(x.name))).map((x) => x.name)
       : [],
