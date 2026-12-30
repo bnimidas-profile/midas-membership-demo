@@ -90,7 +90,6 @@ function render() {
   const r = visibleReports()[key];
   report.hidden = !r;
   $("calculator").classList.toggle("traffic-preview",viewingPreview);
-  $("previewNote").hidden = !viewingPreview;
   for (const id of ["history", "sort", "print", "scoreName", "scoreMonth"])
     $(id).disabled = !r;
   $("save").disabled = !r || viewingPreview;
@@ -650,6 +649,27 @@ $("history").onchange = () => {
 $("sort").onchange = render;
 $("scoreName").oninput = renderScoreSearch;
 $("scoreMonth").onchange = renderScoreSearch;
+// Measure with the same A4 styles used by the browser's print layout.
+window.addEventListener("beforeprint", () => {
+  const report = document.querySelector(".report");
+  if (report.hidden) return;
+  const styles = $("reportPrintStyles");
+  report.style.removeProperty("--report-print-scale");
+  styles.media = "all";
+  try {
+    const {width,height} = report.getBoundingClientRect();
+    if (height > 0) {
+      // Match the 283 mm content width and leave clearance inside the 197 mm page height.
+      const scale = Math.min(1, (width * 194) / (height * 283));
+      report.style.setProperty("--report-print-scale",scale);
+    }
+  } finally {
+    styles.media = "print";
+  }
+});
+window.addEventListener("afterprint", () => {
+  document.querySelector(".report").style.removeProperty("--report-print-scale");
+});
 $("print").onclick = () => window.print();
 $("save").onclick = async () => {
   try {
