@@ -396,7 +396,7 @@
         text-decoration: none;
         margin-inline-start: auto;
       }
-      #palmsReview table { min-width: 710px; }
+      .traffic-preview #saveShared { display: none; }
       [hidden] {
         display: none !important;
       }
@@ -472,14 +472,6 @@
         </p>
         <div id="status" class="status" role="status"></div>
       </section>
-      <section class="toolbar screenonly" id="palmsReview" hidden>
-        <h2>PALMS 자동 계산 <span id="palmsMonth"></span></h2>
-        <p>스폰서 실적이 빠진 회원의 합계는 해당 점수를 제외한 값입니다. 공용 보고서로 저장하려면 같은 엑셀에 <strong>스폰서</strong> 열을 추가하고 신규회원 후원 인원을 입력한 뒤 다시 올리세요. 후원이 없으면 0을 입력하세요.</p>
-        <div class="tablewrap"><table>
-          <thead><tr><th>이름</th><th>비지터 인원</th><th>출석</th><th>리퍼럴</th><th>감사장</th><th>비지터</th><th>1-2-1</th><th>CEU</th><th>스폰서</th><th>계산 점수</th></tr></thead>
-          <tbody id="palmsRows"></tbody>
-        </table></div>
-      </section>
       <section class="toolbar screenonly" id="scoreResults" hidden aria-labelledby="scoreResultsTitle">
         <h2 id="scoreResultsTitle">점수 검색 결과</h2>
         <p id="scoreResultsCount" role="status"></p>
@@ -493,6 +485,7 @@
           </div>
           <div class="meta" id="meta"></div>
         </div>
+        <p class="hint" id="previewNote" hidden>미리보기 · 스폰서 실적이 없는 회원은 해당 점수를 제외해 집계했습니다. 공용으로 저장하려면 엑셀에 스폰서 인원을 입력하고 다시 올리세요.</p>
         <div class="metrics" id="metrics"></div>
         <div class="tablewrap">
           <table>
@@ -515,7 +508,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=113447c49d06" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=113447c49d06" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=72e538ae52d2" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=72e538ae52d2" data-traffic-access></script>
   </body>
 </html>

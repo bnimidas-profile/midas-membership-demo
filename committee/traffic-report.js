@@ -2,6 +2,9 @@
 const $ = (id) => document.getElementById(id);
 let data = { reports: {}, selected: "", order: [], excluded: [] };
 let canEdit = false;
+let palmsPreview;
+let viewingPreview = false;
+const previewOption = "palms-preview";
 
 const labels = [
   "출석",
@@ -54,6 +57,9 @@ const status = (s, b = false) => {
   $("status").className = "status" + (b ? " error" : "");
 };
 const searchableName = (name) => name.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+function visibleReports() {
+  return viewingPreview ? {...data.reports,[palmsPreview.key]:palmsPreview.report} : data.reports;
+}
 function renderScoreSearch() {
   const keyword = searchableName($("scoreName").value);
   $("calculator").classList.toggle("traffic-searching", Boolean(keyword));
@@ -64,9 +70,10 @@ function renderScoreSearch() {
     return;
   }
   const scope = $("scoreMonth").value;
-  const months = scope ? [scope] : Object.keys(data.reports).sort().reverse();
+  const reports = visibleReports();
+  const months = scope ? [scope] : Object.keys(reports).sort().reverse();
   const matches = months.flatMap((key) =>
-    (data.reports[key]?.rows || []).filter((row) => searchableName(row.name).includes(keyword))
+    (reports[key]?.rows || []).filter((row) => searchableName(row.name).includes(keyword))
       .map((row) => ({ key, row })),
   );
   $("scoreResultsCount").textContent = matches.length ? matches.length + "건" : "일치하는 기록이 없습니다.";
@@ -74,24 +81,33 @@ function renderScoreSearch() {
     <div class="score-search-title"><b>${esc(row.name)} · ${fmt(key)}</b>
       <strong class="${cls(row.total)}">총 ${row.total}점</strong></div>
     <dl class="score-breakdown">${labels.map((label, index) =>
-      `<div><dt>${label}</dt><dd>${row.scores[index]}점</dd></div>`).join("")}</dl>
+      `<div><dt>${label}</dt><dd>${row.scores[index]===null?"미확인":row.scores[index]+"점"}</dd></div>`).join("")}</dl>
   </article>`).join("");
 }
 function render() {
   const report = document.querySelector(".report");
-  report.hidden = !data.selected;
-  for (const id of ["history", "sort", "save", "print", "scoreName", "scoreMonth"])
-    $(id).disabled = !data.selected;
-  const months = Object.keys(data.reports).sort().reverse();
+  const key = viewingPreview ? palmsPreview.key : data.selected;
+  const r = visibleReports()[key];
+  report.hidden = !r;
+  $("calculator").classList.toggle("traffic-preview",viewingPreview);
+  $("previewNote").hidden = !viewingPreview;
+  for (const id of ["history", "sort", "print", "scoreName", "scoreMonth"])
+    $(id).disabled = !r;
+  $("save").disabled = !r || viewingPreview;
+  const months = Object.keys(visibleReports()).sort().reverse();
   const scope = $("scoreMonth").value;
   $("scoreMonth").innerHTML = '<option value="">전체 월</option>' +
-    months.map((key) => `<option value="${key}">${fmt(key)}</option>`).join("");
+    months.map(key => `<option value="${key}">${fmt(key)}</option>`).join("");
   $("scoreMonth").value = months.includes(scope) ? scope : "";
+  const savedMonths = Object.keys(data.reports).sort().reverse();
+  $("history").innerHTML = (palmsPreview
+    ? `<option value="${previewOption}">${fmt(palmsPreview.key)} 배포 미리보기</option>` : "") +
+    savedMonths.map(monthKey => `<option value="${monthKey}">${fmt(monthKey)} 배포</option>`).join("");
+  $("history").value = viewingPreview ? previewOption : data.selected;
   renderScoreSearch();
-  if (!data.selected) return;
-  let r = data.reports[data.selected],
-    prev = data.reports[month(data.selected, -1)],
-    old = new Map((prev?.rows || []).map((x) => [x.name, x]));
+  if (!r) return;
+  const prev = data.reports[month(key, -1)];
+  const old = new Map((prev?.rows || []).map(row => [searchableName(row.name),row]));
   let showReasons = !r.hideReasons;
   $("cols").innerHTML = showReasons
     ? '<col style="width:4%"><col style="width:7%"><col span="7" style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:6%"><col style="width:20%">'
@@ -108,13 +124,7 @@ function render() {
   if (mode === "score") rows.sort((a, b) => b.total - a.total || a.rank - b.rank);
   if (mode === "rank") rows.sort((a, b) => a.rank - b.rank);
   if (mode === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  $("history").innerHTML = months
-    .map(
-      (k) =>
-        `<option value="${esc(k)}" ${k === data.selected ? "selected" : ""}>${fmt(k)} 배포</option>`,
-    )
-    .join("");
-  $("title").textContent = `${fmt(data.selected)} 트래픽라이트 변동표`;
+  $("title").textContent = `${fmt(key)} 트래픽라이트 변동표`;
   $("rankSort").textContent = r.palms ? "챕터 순위" : "본사 순위";
   $("meta").innerHTML =
     `자료 월: ${fmt(r.sourceMonth)}<br>${r.palms?"PALMS 환산 · 100점":"본사 7개 항목 · 100점"}`;
@@ -143,12 +153,12 @@ function render() {
     "</tr>";
   $("tbody").innerHTML = rows
     .map((x, i) => {
-      let o = old.get(x.name),
+      let o = old.get(searchableName(x.name)),
         diff = o ? x.total - o.total : null,
         reason = o
           ? labels
               .map((k, j) =>
-                x.scores[j] !== o.scores[j]
+                x.scores[j] !== null && x.scores[j] !== o.scores[j]
                   ? k + " " + signed(x.scores[j] - o.scores[j])
                   : "",
               )
@@ -157,14 +167,17 @@ function render() {
           : prev
             ? "전월 자료 없음"
             : "비교 자료 없음";
-      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
+      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => n===null ? "<td>미확인</td>" : `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
     })
     .join("");
-  let paired = rows.filter((x) => old.has(x.name));
+  let paired = rows.filter((x) => old.has(searchableName(x.name)));
   $("tfoot").innerHTML =
-    `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => `<td>${mean(rows.map((x) => x.scores[i]))}</td>`).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
+    `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => {
+      const values = rows.map(x => x.scores[i]).filter(value => value !== null);
+      return `<td>${values.length ? mean(values) : "—"}</td>`;
+    }).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
   let added = prev
-      ? rows.filter((x) => !old.has(x.name)).map((x) => x.name)
+      ? rows.filter((x) => !old.has(searchableName(x.name))).map((x) => x.name)
       : [],
     removed = prev
       ? prev.rows
@@ -494,7 +507,7 @@ function replaceReport(sourceMonth, source, rows, palms = false) {
   setSnapshot({
     reports: {
       ...data.reports,
-      [key]: {sourceMonth, source, rows, hideReasons:key <= "2026-12", ...(palms ? {palms:true} : {})},
+      [key]: {sourceMonth, source, rows, hideReasons:palms || key <= "2026-12", ...(palms ? {palms:true} : {})},
     },
     selected: key,
     order: [...new Set([...data.order, ...rows.map(row => row.name)])],
@@ -504,8 +517,13 @@ function replaceReport(sourceMonth, source, rows, palms = false) {
   return true;
 }
 function closePalms() {
-  $("palmsReview").hidden = true;
-  $("palmsRows").replaceChildren();
+  palmsPreview = undefined;
+  viewingPreview = false;
+}
+function showReport() {
+  $("scoreName").value = "";
+  render();
+  document.querySelector(".report").scrollIntoView({block:"start"});
 }
 function palmsScores(member, sourceMonth, sponsorScore) {
   const {meetings,absences,referrals,visitors,oneToOnes,ceu,thanks} = member;
@@ -524,7 +542,8 @@ function palmsScores(member, sourceMonth, sponsorScore) {
 }
 function applyPalms(sourceMonth, source, members) {
   if (members.length > 200) throw Error("PALMS 멤버 목록을 확인해 주세요.");
-  const existing = data.reports[month(sourceMonth,1)];
+  const key = month(sourceMonth,1);
+  const existing = data.reports[key];
   const sponsorScores = new Map(existing?.sourceMonth === sourceMonth
     ? existing.rows.map(row => [searchableName(row.name),row.scores[6]]) : []);
   const rows = members.map(member => {
@@ -534,22 +553,17 @@ function applyPalms(sourceMonth, source, members) {
     const scores = palmsScores(member,sourceMonth,sponsorScore);
     return {name:member.name,visitors:member.visitors,scores,total:scores.reduce((sum,score) => sum + (score ?? 0),0)};
   }).sort((a,b) => b.total - a.total);
-  if (rows.some(row => row.scores[6] === null)) {
-    $("palmsMonth").textContent = fmt(month(sourceMonth,1)) + " 배포";
-    $("palmsRows").innerHTML = rows.map(({name,visitors,scores,total}) =>
-      `<tr><th scope="row">${esc(name)}</th><td>${visitors}명</td>${scores.map(score => `<td>${score ?? "미확인"}</td>`).join("")}<td><strong>${total}점</strong></td></tr>`,
-    ).join("");
-    $("palmsReview").hidden = false;
-    $("palmsReview").scrollIntoView({block:"start"});
-    status("PALMS " + rows.length + "명의 점수를 계산했습니다. 스폰서 실적이 없는 회원은 미리보기로 표시합니다.");
-    return;
-  }
   let rank = 1;
   rows.forEach((row,index) => {
     if (index && row.total !== rows[index-1].total) rank = index + 1;
     row.rank = rank;
   });
-  replaceReport(sourceMonth,source,rows,true);
+  if (rows.some(row => row.scores[6] === null)) {
+    palmsPreview = {key,report:{sourceMonth,source,rows,hideReasons:true,palms:true}};
+    viewingPreview = true;
+    showReport();
+    status(fmt(key) + " 트래픽라이트 변동표를 계산했습니다.");
+  } else if (replaceReport(sourceMonth,source,rows,true)) showReport();
 }
 async function importSnapshotFile() {
   const file = $("snapshotFile").files[0];
@@ -609,18 +623,19 @@ async function importExcel() {
   }
   $("xlsx").disabled = $("import").disabled = true;
   try {
-    closePalms();
     const workbook = await parseExcel(file);
     const sourceMonth = workbook.palms?.sourceMonth || $("sourceMonth").value;
     if (!monthFormat.test(sourceMonth)) throw Error("본사 자료 월을 선택하세요.");
     const excluded = new Set(data.excluded.map(searchableName));
     const rows = (workbook.palms?.members ?? workbook.rows).filter(row => !excluded.has(searchableName(row.name)));
     if (!rows.length) throw Error("활동 멤버가 없습니다.");
+    closePalms();
     if (workbook.palms) {
       $("sourceMonth").value = sourceMonth;
       applyPalms(sourceMonth,file.name,rows);
     }
     else replaceReport(sourceMonth,file.name,rows);
+    render();
   } catch (error) {
     status(error.message, true);
   } finally {
@@ -630,7 +645,8 @@ async function importExcel() {
 $("import").onclick = importExcel;
 $("xlsx").onchange = importExcel;
 $("history").onchange = () => {
-  data.selected = $("history").value;
+  viewingPreview = $("history").value === previewOption;
+  if (!viewingPreview) data.selected = $("history").value;
   $("scoreName").value = "";
   render();
 };
@@ -658,8 +674,6 @@ $("save").onclick = async () => {
       checkedSnapshot(data),
     ).replace(/</g, "\\u003c");
     clone.querySelector("#status").textContent = "";
-    clone.querySelector("#palmsReview").hidden = true;
-    clone.querySelector("#palmsRows").replaceChildren();
     clone.querySelector("#scoreName").removeAttribute("value");
     clone.querySelector("#scoreMatches").replaceChildren();
     clone.dataset.standalone = "true";
