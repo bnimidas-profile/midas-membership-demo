@@ -1,5 +1,5 @@
-import { openStore } from "./storage.js?v=720fd84afa11";
-import { trafficArchive } from "./model.js?v=720fd84afa11";
+import { openStore } from "./storage.js?v=4c0aa00926ac";
+import { trafficArchive } from "./model.js?v=4c0aa00926ac";
 
 const recordId = "midas-traffic-light";
 const recordKind = "traffic-light-report";
@@ -44,7 +44,7 @@ async function start() {
     return;
   }
   if (archive.snapshot) archive.snapshot = traffic.snapshot();
-  else traffic.status("처음에는 기존 트래픽라이트 HTML을 불러와 주세요.");
+  else traffic.status("기존 트래픽라이트 HTML 또는 엑셀을 불러와 주세요.");
   save.hidden = false;
   save.disabled = !archive.legacy;
   let draft = 0;

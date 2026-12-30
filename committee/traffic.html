@@ -396,6 +396,11 @@
         text-decoration: none;
         margin-inline-start: auto;
       }
+      .palms-member { margin: 12px 0; min-width: 0; border: 1px solid #d8dde3; border-radius: 8px; }
+      .palms-member legend { font-weight: 700; }
+      .palms-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 8px; }
+      .palms-fields label { display: grid; gap: 3px; }
+      .palms-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
       [hidden] {
         display: none !important;
       }
@@ -444,10 +449,10 @@
         <div class="actions" data-traffic-editor hidden>
           <label>본사 자료 월<input id="sourceMonth" type="month" /></label
           ><label
-            >본사 엑셀 (.xlsx)<input
+            >점수표 또는 PALMS 엑셀<input
               type="file"
               id="xlsx"
-              accept=".xlsx" /></label
+              accept=".xlsx,.xls,.xml" /></label
           ><button class="primary" id="import">보고서 만들기</button>
         </div>
         <div class="actions">
@@ -456,7 +461,7 @@
             >정렬<select id="sort">
               <option value="order">기존 멤버 순서</option>
               <option value="score">트래픽 점수순</option>
-              <option value="rank">본사 순위</option>
+              <option value="rank" id="rankSort">본사 순위</option>
               <option value="name">이름순</option>
             </select></label
           ><button id="save">HTML 저장 (이력 포함)</button
@@ -467,11 +472,17 @@
           <label>검색 월<select id="scoreMonth"></select></label>
         </div>
         <p class="hint" data-traffic-editor hidden>
-          기존 HTML에서 지난 보고서를 불러오거나 본사 XLSX로 새 보고서를
-          만드세요. 본사 자료 월의 다음 달이 배포 월입니다.
+          본사 점수표를 올리거나 엑셀에서 수정한 PALMS를 올리세요. 본사 자료 월의 다음 달이 배포 월입니다.
         </p>
         <div id="status" class="status" role="status"></div>
       </section>
+      <form class="toolbar screenonly" id="palmsReview" hidden>
+        <h2>PALMS 점수 확인 <span id="palmsMonth"></span></h2>
+        <p>비지터 인원은 엑셀에서 읽었습니다. 같은 달 보고서가 있으면 항목별 점수를 불러옵니다. 공식 기준에 맞게 바뀐 배점을 수정하거나 빈 점수를 입력하세요.</p>
+        <div id="palmsRows"></div>
+        <button type="button" id="palmsCancel">취소</button>
+        <button type="submit" class="primary">점수 적용</button>
+      </form>
       <section class="toolbar screenonly" id="scoreResults" hidden aria-labelledby="scoreResultsTitle">
         <h2 id="scoreResultsTitle">점수 검색 결과</h2>
         <p id="scoreResultsCount" role="status"></p>
@@ -507,7 +518,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=720fd84afa11" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=720fd84afa11" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=4c0aa00926ac" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=4c0aa00926ac" data-traffic-access></script>
   </body>
 </html>

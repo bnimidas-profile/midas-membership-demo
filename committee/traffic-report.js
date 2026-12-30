@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 let data = { reports: {}, selected: "", order: [], excluded: [] };
 let canEdit = false;
+let palmsDraft;
 const labels = [
   "출석",
   "리퍼럴",
@@ -114,6 +115,7 @@ function render() {
     )
     .join("");
   $("title").textContent = `${fmt(data.selected)} 트래픽라이트 변동표`;
+  $("rankSort").textContent = r.palms ? "챕터 순위" : "본사 순위";
   $("meta").innerHTML =
     `본사 자료: ${fmt(r.sourceMonth)}<br>배점 기준: 본사 7개 항목 · 100점`;
   let counts = { green: 0, yellow: 0, red: 0, black: 0 };
@@ -170,7 +172,7 @@ function render() {
           .map((x) => x.name)
       : [];
   $("foot").innerHTML =
-    `<p>자료 출처: ${esc(r.source)} · 총점 및 항목별 점수 원본 반영 (합계 검증 완료)</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
+    `<p>자료 출처: ${esc(r.source)} · ${r.palms?"PALMS 실적 및 확인한 항목별 점수로 집계":"총점 및 항목별 점수 원본 반영 (합계 검증 완료)"}</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
 }
 // Minimal self-contained OOXML ZIP reader. No external scripts or uploads.
 async function unzip(buf) {
@@ -233,8 +235,54 @@ function path(t) {
   });
   return a.join("/");
 }
-async function parseXlsx(file) {
-  let z = await unzip(await file.arrayBuffer()),
+function palmsSheet(matrix) {
+  const titles = ["이름 (한글)", "이름 (영문)", "출석", "결석", "지각조퇴", "준 T1", "준 T2", "비지터", "1-2-1", "감사장", "CEU"];
+  const header = matrix.findIndex(row => titles.every(title => row.includes(title)));
+  if (header < 0 || !matrix.slice(0,header).some(row => row.includes("챕터 - 요약 PALMS 리포트"))) return null;
+  const chapter = matrix.slice(0,header).find(row => row.some(cell => cell === "챕터:"))?.filter(Boolean).at(-1);
+  if (!/^midas(?:\s|$)/i.test(chapter || "") && !chapter?.includes("미다스")) throw Error("미다스 챕터의 요약 PALMS 리포트를 선택하세요.");
+  const nameColumn = matrix[header].indexOf(titles[0]);
+  const visitorColumn = matrix[header].indexOf("비지터");
+  const seen = new Set();
+  return matrix.slice(header + 1).flatMap(row => {
+    const name = row[nameColumn]?.normalize("NFC").trim();
+    if (!name || ["합","합계","비지터","BNI"].includes(name)) return [];
+    const visitors = row[visitorColumn];
+    if (!/^\d+$/.test(visitors || "") || !Number.isSafeInteger(Number(visitors))) throw Error(name + "의 PALMS 비지터 칸에 0 이상의 정수를 입력하세요.");
+    const key = searchableName(name);
+    if (seen.has(key)) throw Error("중복 이름: " + name);
+    seen.add(key);
+    return [{name, visitors:Number(visitors)}];
+  });
+}
+async function parseExcel(file) {
+  const bytes = await file.arrayBuffer();
+  if (bytes.byteLength < 4 || new DataView(bytes).getUint32(0,true) !== 0x04034b50) {
+    const content = new TextDecoder().decode(bytes);
+    if (!/^\s*(?:<\?xml\s|<Workbook\b)/.test(content)) throw Error("본사 점수표 XLSX 또는 챕터 요약 PALMS 엑셀을 선택하세요.");
+    const doc = xml(content);
+    const ns = "urn:schemas-microsoft-com:office:spreadsheet";
+    if (doc.documentElement.namespaceURI !== ns || doc.documentElement.localName !== "Workbook") throw Error("지원되는 PALMS 엑셀 형식을 확인해 주세요.");
+    for (const table of tags(doc,"Table")) {
+      const matrix = tags(table,"Row").map(row => {
+        const values = [];
+        let column = 0;
+        for (const cell of tags(row,"Cell")) {
+          const index = Number(cell.getAttributeNS(ns,"Index"));
+          const merge = Number(cell.getAttributeNS(ns,"MergeAcross"));
+          if (index) column = index - 1;
+          if (!Number.isInteger(column) || column < 0 || column >= 16384) throw Error("PALMS 열 위치를 확인해 주세요.");
+          values[column] = tags(cell,"Data")[0]?.textContent.trim() ?? "";
+          column += 1 + merge;
+        }
+        return values;
+      });
+      const members = palmsSheet(matrix);
+      if (members) return {palms:members};
+    }
+    throw Error("챕터 요약 PALMS 리포트를 찾지 못했습니다.");
+  }
+  let z = await unzip(bytes),
     wb = xml(z.get("xl/workbook.xml")),
     rel = xml(z.get("xl/_rels/workbook.xml.rels")),
     links = new Map(
@@ -278,7 +326,12 @@ async function parseXlsx(file) {
     let hi = matrix.findIndex((a) =>
       required.every((k) => Object.values(a).includes(k)),
     );
-    if (hi < 0) continue;
+    if (hi < 0) {
+      const columns = [...new Set(matrix.flatMap(row => Object.keys(row)))];
+      const members = palmsSheet(matrix.map(row => columns.map(column => row[column] || "")));
+      if (members) return {palms:members};
+      continue;
+    }
     let hdr = Object.fromEntries(
       Object.entries(matrix[hi]).map(([k, v]) => [v, k]),
     );
@@ -318,10 +371,10 @@ async function parseXlsx(file) {
       rows.push({ name, rank, total, scores });
     }
     if (!rows.length) throw Error("미다스 챕터 멤버를 찾을 수 없습니다.");
-    return rows;
+    return {rows};
   }
   throw Error(
-    "본사 트래픽라이트 엑셀 양식의 필수 열을 찾지 못했습니다. 원본 XLSX를 선택하세요.",
+    "본사 트래픽라이트 점수표 또는 챕터 요약 PALMS 리포트를 찾지 못했습니다.",
   );
 }
 
@@ -380,6 +433,7 @@ function checkedSnapshot(snapshot) {
           source: textField(report.source, 255),
           rows,
           hideReasons: report.hideReasons === true,
+          ...(report.palms === true ? {palms:true} : {}),
         },
       ];
     }),
@@ -407,6 +461,65 @@ function notifyChanged(message) {
   status(message);
   document.dispatchEvent(new Event("traffic-report-change"));
 }
+function replaceReport(sourceMonth, source, rows, palms = false) {
+  const key = month(sourceMonth, 1);
+  if (data.reports[key] && !confirm(fmt(key) + " 보고서를 새 자료로 교체하시겠습니까?")) return false;
+  setSnapshot({
+    reports: {
+      ...data.reports,
+      [key]: {sourceMonth, source, rows, hideReasons:key <= "2026-12", ...(palms ? {palms:true} : {})},
+    },
+    selected: key,
+    order: [...new Set([...data.order, ...rows.map(row => row.name)])],
+    excluded: data.excluded,
+  });
+  notifyChanged(fmt(key) + " 보고서 완성 · " + rows.length + "명 총점 검증 완료.");
+  return true;
+}
+function closePalms() {
+  palmsDraft = undefined;
+  $("palmsReview").hidden = true;
+  $("palmsRows").replaceChildren();
+}
+function reviewPalms(sourceMonth, source, members) {
+  if (!members.length || members.length > 200) throw Error("PALMS 멤버 목록을 확인해 주세요.");
+  const existing = data.reports[month(sourceMonth,1)];
+  const scores = new Map(existing?.sourceMonth === sourceMonth
+    ? existing.rows.map(row => [searchableName(row.name),row.scores]) : []);
+  palmsDraft = {sourceMonth,source,members};
+  $("palmsMonth").textContent = fmt(month(sourceMonth,1)) + " 배포";
+  $("palmsRows").innerHTML = members.map(({name,visitors}) => {
+    const previous = scores.get(searchableName(name));
+    return `<fieldset class="palms-member"><legend>${esc(name)} · 비지터 ${visitors}명</legend>
+      <div class="palms-fields">${labels.map((label,i) =>
+        `<label>${label} (최대 ${max[i]}점)<input type="number" inputmode="numeric" required min="0" max="${max[i]}" step="1" value="${previous?.[i] ?? ""}"></label>`,
+      ).join("")}</div></fieldset>`;
+  }).join("");
+  $("palmsReview").hidden = false;
+  $("palmsReview").scrollIntoView({block:"start"});
+  status("PALMS 실적 " + members.length + "명을 불러왔습니다.");
+}
+$("palmsCancel").onclick = closePalms;
+$("palmsReview").onsubmit = event => {
+  event.preventDefault();
+  if (!canEdit || !palmsDraft) return;
+  const {sourceMonth,source,members} = palmsDraft;
+  const rows = [...$("palmsRows").querySelectorAll("fieldset")].map((section,i) => {
+    const scores = [...section.querySelectorAll("input")].map(input => input.valueAsNumber);
+    return {name:members[i].name,scores,total:scores.reduce((sum,score) => sum + score,0)};
+  });
+  rows.sort((a,b) => b.total - a.total);
+  let rank = 1;
+  rows.forEach((row,i) => {
+    if (i && row.total !== rows[i-1].total) rank = i + 1;
+    row.rank = rank;
+  });
+  try {
+    if (replaceReport(sourceMonth,source,rows,true)) closePalms();
+  } catch (error) {
+    status(error.message,true);
+  }
+};
 async function importSnapshotFile() {
   const file = $("snapshotFile").files[0];
   if (!file || file.size > 3_000_000)
@@ -431,6 +544,7 @@ async function importSnapshotFile() {
     )
   )
     return;
+  closePalms();
   setSnapshot({
     reports: { ...data.reports, ...incoming.reports },
     selected: incoming.selected,
@@ -460,38 +574,18 @@ $("import").onclick = async () => {
     return;
   }
   if (file.size > 10_000_000) {
-    status("10MB 이하의 XLSX 파일을 선택하세요.", true);
+    status("10MB 이하의 엑셀 파일을 선택하세요.", true);
     return;
   }
   $("import").disabled = true;
   try {
-    const rows = (await parseXlsx(file)).filter(
-      (row) => !data.excluded.includes(row.name),
-    );
+    closePalms();
+    const workbook = await parseExcel(file);
+    const excluded = new Set(data.excluded.map(searchableName));
+    const rows = (workbook.palms ?? workbook.rows).filter(row => !excluded.has(searchableName(row.name)));
     if (!rows.length) throw Error("활동 멤버가 없습니다.");
-    const key = month(sourceMonth, 1);
-    if (
-      data.reports[key] &&
-      !confirm(fmt(key) + " 보고서를 새 자료로 교체하시겠습니까?")
-    )
-      return;
-    setSnapshot({
-      reports: {
-        ...data.reports,
-        [key]: {
-          sourceMonth,
-          source: file.name,
-          rows,
-          hideReasons: key <= "2026-12",
-        },
-      },
-      selected: key,
-      order: [...new Set([...data.order, ...rows.map((row) => row.name)])],
-      excluded: data.excluded,
-    });
-    notifyChanged(
-      fmt(key) + " 보고서 완성 · " + rows.length + "명 총점 검증 완료.",
-    );
+    if (workbook.palms) reviewPalms(sourceMonth,file.name,rows);
+    else replaceReport(sourceMonth,file.name,rows);
   } catch (error) {
     status(error.message, true);
   } finally {
@@ -527,6 +621,8 @@ $("save").onclick = async () => {
       checkedSnapshot(data),
     ).replace(/</g, "\\u003c");
     clone.querySelector("#status").textContent = "";
+    clone.querySelector("#palmsReview").hidden = true;
+    clone.querySelector("#palmsRows").replaceChildren();
     clone.querySelector("#scoreName").removeAttribute("value");
     clone.querySelector("#scoreMatches").replaceChildren();
     clone.dataset.standalone = "true";
