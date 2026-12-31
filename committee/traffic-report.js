@@ -170,19 +170,8 @@ function render() {
       return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => n===null ? "<td>0</td>" : `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
     })
     .join("");
-  let paired = rows.filter((x) => old.has(searchableName(x.name)));
   $("tfoot").innerHTML =
     `<tr><td colspan="2">챕터 평균</td>${max.map((_, i) => `<td>${mean(rows.map(x => x.scores[i] ?? 0))}</td>`).join("")}<td>${mean(rows.map((x) => x.total))}</td><td>${prev ? mean(prev.rows.map((x) => x.total)) : "—"}</td><td>${prev ? signed(Number((Number(mean(rows.map((x) => x.total))) - Number(mean(prev.rows.map((x) => x.total)))).toFixed(1))) : ""}</td>${showReasons ? `<td class="reason">${prev ? "전월 전체 평균 별도 표시" : "동일 기준 전월 자료 필요"}</td>` : ""}</tr>`;
-  let added = prev
-      ? rows.filter((x) => !old.has(searchableName(x.name))).map((x) => x.name)
-      : [],
-    removed = prev
-      ? prev.rows
-          .filter((x) => !rows.some((y) => y.name === x.name))
-          .map((x) => x.name)
-      : [];
-  $("foot").innerHTML =
-    `<p>자료 출처: ${esc(r.source)} · ${r.palms?"PALMS 실적 기준으로 자동 계산":"총점 및 항목별 점수 원본 반영 (합계 검증 완료)"}</p>${r.hideReasons ? "" : "<p>개선 포인트: 낮은 항목의 점수를 확인하고, 동일 기준 전월 자료와 비교하여 개선합니다.</p>"}${prev ? "<p>전월 점수 출처: " + esc(prev.source) + " · 변동폭 = 당월 − 전월</p>" : ""}${prev ? `<p>전월 비교 가능 ${paired.length}명${added.length ? " · 당월에만 있음: " + esc(added.join(", ")) : ""}${removed.length ? " · 전월에만 있음: " + esc(removed.join(", ")) : ""}</p>` : "<p>전월 자료가 등록되면 자동 비교합니다.</p>"}`;
 }
 // Minimal self-contained OOXML ZIP reader. No external scripts or uploads.
 async function unzip(buf) {
