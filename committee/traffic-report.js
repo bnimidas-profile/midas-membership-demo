@@ -50,6 +50,8 @@ const month = (s, d = 0) => {
 const fmt = (s) => s.replace("-", "년 ") + "월";
 const cls = (n) =>
   n >= 70 ? "green" : n >= 50 ? "yellow" : n >= 30 ? "red" : "black";
+const greenTone = (score) =>
+  score >= 70 ? ` style="--green-strength:${(17 + (score - 70) * 1.3).toFixed(1)}%"` : "";
 const signed = (n) => (n > 0 ? "+" + n : String(n));
 const mean = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
 const status = (s, b = false) => {
@@ -79,7 +81,7 @@ function renderScoreSearch() {
   $("scoreResultsCount").textContent = matches.length ? matches.length + "건" : "일치하는 기록이 없습니다.";
   $("scoreMatches").innerHTML = matches.map(({ key, row }) => `<article class="score-search-result">
     <div class="score-search-title"><b>${esc(row.name)} · ${fmt(key)}</b>
-      <strong class="${cls(row.total)}">총 ${row.total}점</strong></div>
+      <strong class="${cls(row.total)}"${greenTone(row.total)}>총 ${row.total}점</strong></div>
     <dl class="score-breakdown">${labels.map((label, index) =>
       `<div><dt>${label}</dt><dd>${row.scores[index] ?? 0}점</dd></div>`).join("")}</dl>
   </article>`).join("");
@@ -167,7 +169,13 @@ function render() {
           : prev
             ? "전월 자료 없음"
             : "비교 자료 없음";
-      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${x.scores.map((n, j) => n===null ? "<td>0</td>" : `<td style="background:rgba(34,153,72,${((n / max[j]) * 0.32).toFixed(3)})">${n}</td>`).join("")}<td class="total ${cls(x.total)}">${x.total}</td><td ${o ? 'class="' + cls(o.total) + '"' : ""}>${o ? o.total : ""}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
+      const scoreCells = x.scores.map((score, index) => score === null ? "<td>0</td>"
+        : `<td class="item-score" style="--green-strength:${(40 * score / max[index]).toFixed(1)}%">${score}</td>`).join("");
+      const previous = o ? `<td class="${cls(o.total)}"${greenTone(o.total)}>${o.total}</td>` : "<td></td>";
+      return `<tr><td>${i + 1}</td><td class="name">${esc(x.name)}</td>${scoreCells}
+        <td class="total ${cls(x.total)}"${greenTone(x.total)}>${x.total}</td>${previous}
+        <td class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff === null ? "" : signed(diff)}</td>
+        ${showReasons ? `<td class="reason">${esc(reason)}</td>` : ""}</tr>`;
     })
     .join("");
   $("tfoot").innerHTML =

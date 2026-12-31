@@ -160,9 +160,14 @@
       .metric b {
         font-size: 20px;
       }
+      :root { --standard-green: #008000; }
+      .item-score {
+        background: color-mix(in srgb, var(--standard-green) var(--green-strength), white);
+      }
       .green {
-        background: #b9e6be !important;
-        color: #14532d !important;
+        background: #a6d2a6;
+        background: color-mix(in srgb, var(--standard-green) var(--green-strength, 35%), white);
+        color: #113b10;
       }
       .yellow {
         background: #fff0a3 !important;
@@ -502,7 +507,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=126ebd7015ef" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=126ebd7015ef" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=5b46e274c12f" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=5b46e274c12f" data-traffic-access></script>
   </body>
 </html>

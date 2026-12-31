@@ -1,6 +1,6 @@
-import {escape as e} from './forms.js?v=126ebd7015ef';
-import {calendarDates,trafficScoreColor} from './model.js?v=126ebd7015ef';
-import {trainingEventMarkup} from './listening.js?v=126ebd7015ef';
+import {escape as e} from './forms.js?v=5b46e274c12f';
+import {calendarDates,trafficScoreColor} from './model.js?v=5b46e274c12f';
+import {trainingEventMarkup} from './listening.js?v=5b46e274c12f';
 
 const memberWidths=[3.2,6,5.8,4.5,16,16.5,10.5,8,29.5];
 const guestWidths=[4,10,18,21,12,10,25];
@@ -126,7 +126,7 @@ export function renderListeningPaper(data,css,logo){
     <script>(${configurePaper.toString()})();</script></body></html>`;
 }
 export async function loadListeningPaperAssets(){
-  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=126ebd7015ef'),fetch('./listening-paper-logo.png?v=126ebd7015ef')]);
+  const [style,image]=await Promise.all([fetch('./listening-paper.css?v=5b46e274c12f'),fetch('./listening-paper-logo.png?v=5b46e274c12f')]);
   if(!style.ok||!image.ok) throw Error('경청표 원본 양식을 불러올 수 없습니다.');
   const [css,blob]=await Promise.all([style.text(),image.blob()]);
   const logo=await new Promise((resolve,reject)=>{
