@@ -559,7 +559,9 @@ function applyPalms(sourceMonth, source, members) {
     palmsPreview = {key,report:{sourceMonth,source,rows,hideReasons:true,palms:true}};
     viewingPreview = true;
     showReport();
-    status(fmt(key) + " 트래픽라이트 변동표를 계산했습니다.");
+    const save = $("saveShared");
+    status(fmt(key) + " 트래픽라이트 변동표를 계산했습니다." +
+      (save && !save.hidden ? " 보고서 만들기 옆의 ‘위원 공용으로 저장’을 누르세요." : ""));
   } else if (replaceReport(sourceMonth,source,rows,true)) showReport();
 }
 async function importSnapshotFile() {

@@ -432,9 +432,6 @@
               accept=".html,.htm,text/html"
           /></label>
           <button id="importSnapshot" type="button">기존 HTML 불러오기</button>
-          <button id="saveShared" type="button" class="primary" disabled hidden>
-            위원 공용으로 저장
-          </button>
         </div>
         <div class="actions" data-traffic-editor hidden>
           <label>본사 자료 월<input id="sourceMonth" type="month" /></label
@@ -444,6 +441,9 @@
               id="xlsx"
               accept=".xlsx,.xls,.xml" /></label
           ><button class="primary" id="import">보고서 만들기</button>
+          <button id="saveShared" type="button" class="primary" disabled hidden>
+            위원 공용으로 저장
+          </button>
         </div>
         <div class="actions">
           <label>보고서 선택<select id="history"></select></label
@@ -502,7 +502,7 @@
     <script id="initial" type="application/json">
       { "reports": {}, "selected": "", "order": [], "excluded": [] }
     </script>
-    <script defer src="traffic-report.js?v=a836eeae6d5e" data-traffic-engine></script>
-    <script type="module" src="traffic-access.js?v=a836eeae6d5e" data-traffic-access></script>
+    <script defer src="traffic-report.js?v=126ebd7015ef" data-traffic-engine></script>
+    <script type="module" src="traffic-access.js?v=126ebd7015ef" data-traffic-access></script>
   </body>
 </html>
