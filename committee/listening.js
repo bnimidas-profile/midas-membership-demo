@@ -1,5 +1,5 @@
-import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=5c79e950877b';
-import {escape as e} from './forms.js?v=5c79e950877b';
+import {calendarDates,chapterRoster,live,localDate,matchTrafficScores,shiftCalendarMonth,trafficArchive,trafficMonths,trafficScoreColor,visitorTypes} from './model.js?v=9817e5a8b63b';
+import {escape as e} from './forms.js?v=9817e5a8b63b';
 
 export const trainingSource='https://bnikorea.com/ko/training-bnikorea';
 const decemberTrainingRevision='bni-korea-2026-12-capture';

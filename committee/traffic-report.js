@@ -90,6 +90,7 @@ function render() {
   const r = visibleReports()[key];
   report.hidden = !r;
   $("calculator").classList.toggle("traffic-preview",viewingPreview);
+  document.dispatchEvent(new Event("traffic-preview-change"));
   for (const id of ["history", "sort", "print", "scoreName", "scoreMonth"])
     $(id).disabled = !r;
   $("save").disabled = !r || viewingPreview;
@@ -497,9 +498,12 @@ function notifyChanged(message) {
   status(message);
   document.dispatchEvent(new Event("traffic-report-change"));
 }
-function replaceReport(sourceMonth, source, rows, palms = false) {
+function replaceReport(sourceMonth, source, rows, palms = false, confirmation = "") {
   const key = month(sourceMonth, 1);
-  if (data.reports[key] && !confirm(fmt(key) + " 보고서를 새 자료로 교체하시겠습니까?")) return false;
+  const replace = data.reports[key] ? fmt(key) + " 보고서를 새 자료로 교체합니다." : "";
+  const message = [replace,confirmation].filter(Boolean).join("\n");
+  if (message && !confirm(message + "\n계속할까요?")) return false;
+  closePalms();
   setSnapshot({
     reports: {
       ...data.reports,
@@ -511,6 +515,14 @@ function replaceReport(sourceMonth, source, rows, palms = false) {
   });
   notifyChanged(fmt(key) + " 보고서 완성 · " + rows.length + "명 총점 검증 완료.");
   return true;
+}
+function confirmPalmsPreview() {
+  if (!viewingPreview) return true;
+  const {sourceMonth,source,rows} = palmsPreview.report;
+  const missing = rows.filter(row => row.scores[6] === null).length;
+  const confirmed = rows.map(row => ({...row,scores:row.scores.map(score => score ?? 0)}));
+  return replaceReport(sourceMonth,source,confirmed,true,
+    "스폰서 실적이 비어 있는 " + missing + "명의 점수를 0점으로 저장합니다.");
 }
 function closePalms() {
   palmsPreview = undefined;
@@ -724,6 +736,8 @@ window.midasTraffic = {
     $("calculator").hidden = false;
   },
   snapshot: () => checkedSnapshot(data),
+  isPreview: () => viewingPreview,
+  confirmPalmsPreview,
   status,
 };
 if (document.documentElement.dataset.standalone === "true")

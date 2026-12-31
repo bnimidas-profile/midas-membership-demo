@@ -1,5 +1,5 @@
-import { openStore } from "./storage.js?v=5c79e950877b";
-import { trafficArchive } from "./model.js?v=5c79e950877b";
+import { openStore } from "./storage.js?v=9817e5a8b63b";
+import { trafficArchive } from "./model.js?v=9817e5a8b63b";
 
 const recordId = "midas-traffic-light";
 const recordKind = "traffic-light-report";
@@ -46,27 +46,38 @@ async function start() {
   if (archive.snapshot) archive.snapshot = traffic.snapshot();
   else traffic.status("기존 트래픽라이트 HTML 또는 엑셀을 불러와 주세요.");
   save.hidden = false;
-  save.disabled = !archive.legacy;
   let draft = 0;
+  let savedDraft = 0;
+  let saving = false;
+  const updateSave = () => {
+    save.disabled = saving || (!archive.legacy && draft === savedDraft && !traffic.isPreview());
+  };
+  updateSave();
+  document.addEventListener("traffic-preview-change", updateSave);
   document.addEventListener("traffic-report-change", () => {
     draft++;
-    save.disabled = false;
+    updateSave();
   });
   save.onclick = async () => {
-    const savedDraft = draft;
-    save.disabled = true;
+    if (saving) return;
     try {
+      if (!traffic.confirmPalmsPreview()) return;
+      const currentDraft = draft;
       const snapshot = traffic.snapshot();
       const changes = archiveChanges(archive, snapshot);
+      saving = true;
+      updateSave();
       if (changes.length) await store.save(changes);
       archive.snapshot = snapshot;
       archive.archived = new Set(Object.keys(snapshot.reports));
       archive.legacy = false;
+      savedDraft = currentDraft;
       traffic.status("위원 공용 보고서를 저장했습니다.");
-      save.disabled = savedDraft === draft;
     } catch (error) {
       traffic.status(error.message, true);
-      save.disabled = false;
+    } finally {
+      saving = false;
+      updateSave();
     }
   };
 }
